@@ -20,8 +20,10 @@ Setup pins llama.cpp b12843 and its CUDA 13.5 ARM64 runtime, plus OpenCode 1.19.
 
 1. Double-click **Start Coder Next.cmd** or **Start Flash Next.cmd**. Press Enter for **64K**, or type **32** for 32K. Flash also offers **128** for 128K. Keep the server window open. Each launcher switches the model or context in this checkout. If the original installation is running already, stop its server first to free GPU memory.
 2. After the model has loaded, open [Llama Chat](http://127.0.0.1:9931/). The OpenAI-compatible API is at `http://127.0.0.1:9931/v1`.
-3. Double-click **Start OpenCode.cmd** and choose a project folder. OpenCode reads the live model and context limit. Reopen it after switching models or contexts. The included profile allows edits and blocks shell and web tools, so you run tests manually.
+3. Double-click **Start OpenCode.cmd** and choose a project folder. OpenCode reads the live model and context limit. Reopen it after switching models or contexts.
 4. Press Ctrl+C in the server window to stop it.
+
+Setup installs the included `opencode.json` to `%USERPROFILE%\.config\opencode\opencode.json` when neither `opencode.json` nor `opencode.jsonc` is already there. The launcher uses a user JSON config with a Surface provider when available and falls back to the included profile. Both models have tool calling enabled. The included profile allows shell commands without approval prompts and leaves OpenCode's built-in web tools disabled. The launcher leaves proxy settings alone.
 
 ### Home LAN
 

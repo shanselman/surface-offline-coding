@@ -29,3 +29,13 @@ if ($Model -ne 'RuntimeOnly') { & (Join-Path $PSScriptRoot 'Get-Models.ps1') -Mo
 if ($LASTEXITCODE) { throw 'llama.cpp device check failed.' }
 & (Join-Path $PSScriptRoot 'opencode\opencode.exe') --version
 if ($LASTEXITCODE) { throw 'OpenCode version check failed.' }
+
+$configDirectory = Join-Path $env:USERPROFILE '.config\opencode'
+$userConfig = Join-Path $configDirectory 'opencode.json'
+if (!(Test-Path -LiteralPath $userConfig) -and !(Test-Path -LiteralPath (Join-Path $configDirectory 'opencode.jsonc'))) {
+    New-Item -ItemType Directory -Force $configDirectory | Out-Null
+    [IO.File]::Copy((Join-Path $PSScriptRoot 'opencode.json'), $userConfig, $false)
+    Write-Host "Installed OpenCode config at $userConfig"
+} else {
+    Write-Host "Kept existing OpenCode config in $configDirectory"
+}
