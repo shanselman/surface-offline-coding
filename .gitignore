@@ -1,0 +1,15 @@
+/cuda/
+/opencode/
+/downloads/
+/models/
+/flash-next/
+/comparison/
+*.log
+*.gguf
+*.part
+*.zip
+*.exe
+*.dll
+api-key.txt
+.env*
+__pycache__/
