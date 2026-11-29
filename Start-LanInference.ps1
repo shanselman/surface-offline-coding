@@ -1,10 +1,23 @@
 param(
     [ValidateSet('Coder', 'Flash')][string]$Model = 'Coder',
     [switch]$SwitchModel,
+    [ValidateSet(32, 64, 128)][int]$ContextK = 64,
+    [switch]$PickContext,
     [switch]$Lan = ($env:SURFACE_INFERENCE_LAN -eq '1')
 )
 
 $ErrorActionPreference = 'Stop'
+if ($PickContext) {
+    $allowed = if ($Model -eq 'Flash') { @('32', '64', '128') } else { @('32', '64') }
+    $choices = $allowed -join ', '
+    do {
+        $selected = (Read-Host "Context in K tokens ($choices). Press Enter for $ContextK").Trim()
+        if ($selected -and $selected -notin $allowed) { Write-Host "Choose one of: $choices." }
+    } while ($selected -and $selected -notin $allowed)
+    if ($selected) { $ContextK = [int]$selected }
+}
+if ($Model -eq 'Coder' -and $ContextK -eq 128) { throw 'Choose 32K or 64K for Coder Next.' }
+$contextTokens = $ContextK * 1024
 $address = if ($Lan) { '192.168.1.109' } else { '127.0.0.1' }
 if ($Lan) {
 $rule = Get-NetFirewallRule -PolicyStore ActiveStore -Name 'SurfaceOfflineRepoInference9931'
@@ -39,8 +52,9 @@ if ($Model -eq 'Flash') {
 $existing = Get-CimInstance Win32_Process -Filter "Name='llama-server.exe'" |
     Where-Object { $_.ExecutablePath -eq $program -and $_.CommandLine -match ('--host ' + [regex]::Escape($address) + ' --port 9931') }
 if ($existing) {
-    if ($existing.CommandLine -match ('--alias ' + [regex]::Escape($alias) + '(?:\s|$)')) {
-        Write-Host "$alias is already running or loading at http://${address}:9931/"
+    if ($existing.CommandLine -match ('--alias ' + [regex]::Escape($alias) + '(?:\s|$)') -and
+        $existing.CommandLine -match "--ctx-size $contextTokens(?:\s|$)") {
+        Write-Host "$alias is already running or loading with $($ContextK)K context at http://${address}:9931/"
         exit 0
     }
     if (!$SwitchModel) { throw 'Another model is running. Use the batch file for the model you want.' }
@@ -49,7 +63,7 @@ if ($existing) {
     Wait-Process -Id $existing.ProcessId -Timeout 15 -ErrorAction SilentlyContinue
 }
 
-Write-Host "Loading $alias. Chat will be available at http://${address}:9931/"
+Write-Host "Loading $alias with $($ContextK)K context. Chat will be available at http://${address}:9931/"
 Write-Host 'Keep this window open. Press Ctrl+C to stop the model.'
-& $program --offline --model $modelFile --alias $alias --host $address --port 9931 --webui --no-webui-mcp-proxy --jinja --ctx-size 32768 --parallel 1 --flash-attn on --n-gpu-layers 999 @extra
+& $program --offline --model $modelFile --alias $alias --host $address --port 9931 --webui --no-webui-mcp-proxy --jinja --ctx-size $contextTokens --parallel 1 --flash-attn on --n-gpu-layers 999 @extra
 exit $LASTEXITCODE

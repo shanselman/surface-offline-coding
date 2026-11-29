@@ -18,9 +18,9 @@ Setup pins llama.cpp b12843 and its CUDA 13.5 ARM64 runtime, plus OpenCode 1.19.
 
 ## Use
 
-1. Double-click **Start Coder Next.cmd** or **Start Flash Next.cmd**. Keep the server window open. Each launcher switches from the other model in this checkout. If the original installation is running already, stop its server first to free GPU memory.
+1. Double-click **Start Coder Next.cmd** or **Start Flash Next.cmd**. Press Enter for **64K**, or type **32** for 32K. Flash also offers **128** for 128K. Keep the server window open. Each launcher switches the model or context in this checkout. If the original installation is running already, stop its server first to free GPU memory.
 2. After the model has loaded, open [Llama Chat](http://127.0.0.1:9931/). The OpenAI-compatible API is at `http://127.0.0.1:9931/v1`.
-3. Double-click **Start OpenCode.cmd** and choose a project folder. Reopen OpenCode after switching models. The included OpenCode profile allows edits and blocks shell and web tools, so you run tests manually.
+3. Double-click **Start OpenCode.cmd** and choose a project folder. OpenCode reads the live model and context limit. Reopen it after switching models or contexts. The included profile allows edits and blocks shell and web tools, so you run tests manually.
 4. Press Ctrl+C in the server window to stop it.
 
 ### Home LAN
@@ -41,7 +41,7 @@ Use `http://192.168.1.109:9931/` for chat and append `/v1` for API clients. The 
 | Qwen3-Coder-Next Q4_K_M, 80B / 3B active | Fast edits and short iterations | 74 output tokens/s on a short API test. 1 of 3 coding patches passed. |
 | Qwen3.8 Flash Next UD-IQ4_XS, 125B / 6B active, with Q8 MTP draft | Harder bugs and changes across files | 66.6 GiB GPU use at startup, about 29 s to load. All 3 patches passed, with 2 of 3 OpenCode runs finishing within 240 s. |
 
-Both launch with a 32,768-token context and one active slot. The three single-run JavaScript tasks use fresh fixtures and independently executed assertions. Flash Next took 89 s and 227 s on the completed tasks. Its cache patch independently passed the assertions after the agent timed out at 240 s. Coder Next took 21–26 s per task. These numbers characterize this sample, model quantizations and harness configuration.
+The coding comparison used a 32,768-token context and one active slot for both models. The three single-run JavaScript tasks use fresh fixtures and independently executed assertions. Flash Next took 89 s and 227 s on the completed tasks. Its cache patch independently passed the assertions after the agent timed out at 240 s. Coder Next took 21–26 s per task. These numbers characterize this sample, model quantizations and harness configuration.
 
 With the relevant model running, repeat the comparison using Python 3 and Node.js:
 
