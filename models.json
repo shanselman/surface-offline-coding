@@ -47,5 +47,19 @@
     "SHA256": "4062c9e57b9cce8eebaafaa5261d75b013050565af0f098b5c3a1a6f1aa1da74",
     "Group": "Nemotron",
     "Url": "https://huggingface.co/ggml-org/NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-GGUF/resolve/03fd362d2386de0887ed9755f9ea61c8e2b41e81/NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-NVFP4.gguf"
+  },
+  {
+    "Url": "https://huggingface.co/incoai/Qwen3.8-27B-DFlash2-GGUF/resolve/144eb06583b4fb0b6e54bc814b16a206a240f4d2/Qwen3.8-27B-DFlash2-Q4_K_M.gguf",
+    "File": "Qwen3.8-27B-DFlash2-Q4_K_M.gguf",
+    "SHA256": "d169ad335929adc0d77e10e2523f968f3e75f547637ad739b0a137ccde111b5f",
+    "Bytes": 1143006816,
+    "Group": "Qwen27"
+  },
+  {
+    "Url": "https://huggingface.co/unsloth/Qwen3.8-27B-GGUF/resolve/4af51b3542f775b0a8e4b310bfb3f17e01c306c9/Qwen3.8-27B-UD-Q4_K_M.gguf",
+    "File": "Qwen3.8-27B-UD-Q4_K_M.gguf",
+    "SHA256": "1bce504dfecd84153666928a41d8a66706f0158d3a317bc5196b72819d7dc529",
+    "Bytes": 16564259744,
+    "Group": "Qwen27"
   }
 ]

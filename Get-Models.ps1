@@ -1,4 +1,4 @@
-param([ValidateSet('Coder','Flash','Nemotron','All')][string]$Model = 'All')
+param([ValidateSet('Coder','Flash','Nemotron','Qwen27','All')][string]$Model = 'All')
 
 $ErrorActionPreference = 'Stop'
 $directory = New-Item -ItemType Directory -Force (Join-Path $PSScriptRoot 'models')

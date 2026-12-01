@@ -61,6 +61,7 @@ python .\compare.py qwen3.8-flash-next http://127.0.0.1:9931/v1
 ```
 
 Results and raw logs land in the ignored `comparison` directory.
+For the expanded context sweep, NVIDIA DFlash2 recipe and TensorFold comparison, see [Benchmark procedure](BENCHMARKING.md).
 
 ## Use more of the hardware
 

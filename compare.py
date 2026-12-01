@@ -107,9 +107,7 @@ def main():
     config_path = output / "config.json"
     config_path.write_text(json.dumps(config), encoding="utf-8")
     env = dict(os.environ, OPENCODE_CONFIG=str(config_path), OPENCODE_DISABLE_MODELS_FETCH="1",
-               OPENCODE_DISABLE_AUTOUPDATE="1", OPENCODE_DISABLE_LSP_DOWNLOAD="1",
-               HTTP_PROXY="http://127.0.0.1:1", HTTPS_PROXY="http://127.0.0.1:1",
-               NO_PROXY="127.0.0.1,localhost,192.168.1.109")
+               OPENCODE_DISABLE_AUTOUPDATE="1", OPENCODE_DISABLE_LSP_DOWNLOAD="1")
     for name, files, prompt, tests in TASKS:
         with tempfile.TemporaryDirectory(prefix=f"{name}-", dir=output) as directory:
             project = Path(directory)
@@ -131,7 +129,8 @@ def main():
             result = subprocess.run(["node.exe", str(test)], cwd=project, capture_output=True,
                                     text=True, timeout=10)
             record = dict(task=name, passed=code == 0 and result.returncode == 0,
-                          seconds=round(elapsed, 2), agent_exit=code, test_error=result.stderr)
+                          seconds=round(elapsed, 2), agent_exit=code, test_exit=result.returncode,
+                          test_error=result.stderr)
             (output / f"{name}.result.json").write_text(json.dumps(record, indent=2), encoding="utf-8")
             print(json.dumps(record), flush=True)
 
