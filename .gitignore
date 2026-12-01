@@ -13,3 +13,19 @@
 api-key.txt
 .env*
 __pycache__/
+
+# Local install metadata, logs and large model links
+/lan-network.json
+/storage.json
+/*.local.ps1
+/recovery-repo/
+/tensorfold/
+/benchmarks/raw/
+/docs/
+/smoke/
+/*-check.jsonl
+/Get-FlashComparisonModel.ps1
+/Start-FlashComparison.ps1
+/Start-Inference.ps1
+/opencode.local.json
+/START HERE.md

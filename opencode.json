@@ -41,5 +41,6 @@
     "webfetch": "deny",
     "websearch": "deny",
     "external_directory": "deny"
-  }
+  },
+  "lsp": true
 }

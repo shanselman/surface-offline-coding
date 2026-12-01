@@ -1,12 +1,26 @@
+param(
+    [Parameter(Mandatory)][string]$InterfaceAlias,
+    [string]$TrustProfileName
+)
 $ErrorActionPreference = 'Stop'
-$rule = 'SurfaceOfflineRepoInference9931'
-$interface = Get-NetConnectionProfile -InterfaceIndex 25
-if ($interface.NetworkCategory -ne 'Private' -or !(Get-NetIPAddress -InterfaceIndex 25 -AddressFamily IPv4 | Where-Object { $_.IPAddress -eq '192.168.1.109' -and $_.PrefixLength -eq 24 })) {
-    throw 'The expected Private home network is unavailable.'
+if ($TrustProfileName) {
+    $network = Get-NetConnectionProfile -InterfaceAlias $InterfaceAlias
+    if ($network.Name -ne $TrustProfileName) { throw 'The connected network does not match the profile you chose to trust.' }
+    if ($network.NetworkCategory -eq 'Public') {
+        Set-NetConnectionProfile -InterfaceIndex $network.InterfaceIndex -NetworkCategory Private
+    }
 }
-if (!(Get-NetFirewallProfile -Name Private).Enabled) { throw 'The Private firewall is disabled.' }
-$program = Join-Path $PSScriptRoot 'cuda\llama-server.exe'
-if (!(Get-NetFirewallRule -Name $rule -ErrorAction SilentlyContinue)) {
-    New-NetFirewallRule -Name $rule -DisplayName 'Surface offline inference (home subnet)' -Direction Inbound -Action Allow -Enabled True -Profile Private -InterfaceAlias $interface.InterfaceAlias -Protocol TCP -LocalPort 9931 -LocalAddress '192.168.1.109' -RemoteAddress '192.168.1.0/24' -Program $program -EdgeTraversalPolicy Block | Out-Null
-}
-Get-NetFirewallRule -Name $rule | Select-Object Name, Enabled, Profile, Action
+$binding = & "$PSScriptRoot\Get-InferenceEndpoint.ps1" -RegisterInterface $InterfaceAlias
+if (!$binding.Subnet) { throw 'Connect to a trusted Private network with a /24 IPv4 address first.' }
+if (!(Get-NetFirewallProfile -PolicyStore ActiveStore -Name Private).Enabled) { throw 'The Private firewall is disabled.' }
+$existing = Get-NetFirewallRule -Name $binding.RuleName -ErrorAction SilentlyContinue
+if ($existing) { $existing | Remove-NetFirewallRule }
+@{
+    Name=$binding.RuleName; DisplayName='Surface offline inference (approved home subnet)'
+    Direction='Inbound'; Action='Allow'; Enabled='True'; Profile='Private'; InterfaceAlias=$binding.InterfaceAlias
+    Protocol='TCP'; LocalPort=9931; LocalAddress=$binding.Subnet; RemoteAddress=$binding.Subnet
+    Program=$binding.Program; EdgeTraversalPolicy='Block'
+} | ForEach-Object { $parameters=$_; New-NetFirewallRule @parameters | Out-Null }
+@{ProfileName=$binding.ProfileName; InterfaceAlias=$binding.InterfaceAlias; Subnet=$binding.Subnet} |
+    ConvertTo-Json | Set-Content (Join-Path $PSScriptRoot 'lan-network.json')
+"Enabled Private LAN inference on $($binding.Address):9931 for $($binding.Subnet)."

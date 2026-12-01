@@ -19,7 +19,7 @@ Setup pins llama.cpp b12843 and its CUDA 13.5 ARM64 runtime, plus OpenCode 1.19.
 ## Use
 
 1. Double-click **Start Coder Next.cmd** or **Start Flash Next.cmd**. Press Enter for **64K**, or type **32** for 32K. Flash also offers **128** for 128K. Keep the server window open. Each launcher switches the model or context in this checkout. If the original installation is running already, stop its server first to free GPU memory.
-2. After the model has loaded, open [Llama Chat](http://127.0.0.1:9931/). The OpenAI-compatible API is at `http://127.0.0.1:9931/v1`.
+2. After the model has loaded, open the chat URL printed by the launcher. The local fallback is [Llama Chat](http://127.0.0.1:9931/). Append `/v1` for the OpenAI-compatible API.
 3. Double-click **Start OpenCode.cmd** and choose a project folder. OpenCode reads the live model and context limit. Reopen it after switching models or contexts.
 4. Press Ctrl+C in the server window to stop it.
 
@@ -27,14 +27,21 @@ Setup installs the included `opencode.json` to `%USERPROFILE%\.config\opencode\o
 
 ### Home LAN
 
-The clone starts on loopback. The optional LAN scripts retain the original Surface address `192.168.1.109`, Private interface index 25 and source subnet `192.168.1.0/24`. On another network, update those settings in the firewall script and both PowerShell launchers before enabling LAN. In administrator PowerShell, run `Enable-LanFirewall.ps1` from this clone to add a separate program-scoped Private firewall rule. Then set the LAN environment variable in each PowerShell session from which you start the server or OpenCode:
+By default the launchers use this PC only. To approve one home network, connect to it, verify that Windows lists it as Private, and run this from administrator PowerShell using its adapter name:
 
 ```powershell
-$env:SURFACE_INFERENCE_LAN = '1'
-.\Start-LanInference.ps1 -Model Flash -SwitchModel
+.\Enable-LanFirewall.ps1 -InterfaceAlias 'Wi-Fi'
 ```
 
-Use `http://192.168.1.109:9931/` for chat and append `/v1` for API clients. The LAN endpoint is HTTP without credentials, available to the permitted subnet. Keep the port off router forwarding. To remove the clone's rule, run `Remove-NetFirewallRule -Name SurfaceOfflineRepoInference9931` in administrator PowerShell.
+If Windows marks your trusted home network Public, pass `-TrustProfileName <exact network profile name>` to have the script verify the profile name and mark it Private first.
+
+This saves the Private network profile, adapter name and /24 subnet in the ignored `lan-network.json`. The firewall rule is scoped to that adapter, subnet, this installation's executable and TCP port 9931. The launchers bind to the current IPv4 address on that approved network, including after a DHCP address change within the subnet. On other networks they fall back to localhost. Restart the model after changing networks and use the URL printed by the launcher. The LAN endpoint is HTTP without credentials. Keep the port off router forwarding.
+
+Remove the rule from administrator PowerShell with:
+
+```powershell
+Remove-NetFirewallRule -Name ((& .\Get-InferenceEndpoint.ps1).RuleName)
+```
 
 ## Which model?
 
