@@ -35,7 +35,7 @@ By default the launchers use this PC only. To approve one home network, connect 
 
 If Windows marks your trusted home network Public, pass `-TrustProfileName <exact network profile name>` to have the script verify the profile name and mark it Private first.
 
-This saves the Private network profile, adapter name and /24 subnet in the ignored `lan-network.json`. The firewall rule is scoped to that adapter, subnet, this installation's executable and TCP port 9931. The launchers bind to the current IPv4 address on that approved network, including after a DHCP address change within the subnet. On other networks they fall back to localhost. Restart the model after changing networks and use the URL printed by the launcher. The LAN endpoint is HTTP without credentials. Keep the port off router forwarding.
+This saves the approved /24 subnet in the ignored `lan-network.json`. The firewall rule allows this installation's executable on TCP port 9931 from that subnet on any interface with the Private profile. The server listens on all IPv4 interfaces while the scoped rule and default inbound blocking are active. Wi-Fi, Ethernet and DHCP address changes within the subnet do not require a server restart. Use the Surface's current address printed at launch or listed by Get-NetIPAddress. If firewall protection or the scoped rule is unavailable at launch, the server uses localhost. The LAN endpoint is HTTP without credentials. Keep the port off router forwarding.
 
 Remove the rule from administrator PowerShell with:
 

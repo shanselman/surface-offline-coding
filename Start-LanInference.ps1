@@ -19,7 +19,7 @@ if ($Model -eq 'Coder' -and $ContextK -eq 128) { throw 'Choose 32K or 64K for Co
 $contextTokens = $ContextK * 1024
 if (Test-Path -LiteralPath "$PSScriptRoot\storage.json") { $storage = Get-Content "$PSScriptRoot\storage.json" -Raw | ConvertFrom-Json }
 $endpoint = & "$PSScriptRoot\Get-InferenceEndpoint.ps1"
-$address = $endpoint.Address
+$address = $endpoint.BindAddress
 $program = $endpoint.Program
 if ($address -eq '127.0.0.1') {
     Write-Host 'The approved Private LAN is unavailable. Chat and OpenCode will use this PC only.'
@@ -48,7 +48,8 @@ if ($existing) {
     if ($existing.CommandLine -match ('--alias ' + [regex]::Escape($alias) + '(?:\s|$)') -and
         $existing.CommandLine -match "--ctx-size $contextTokens(?:\s|$)" -and
         $existing.CommandLine -match ('--host ' + [regex]::Escape($address) + ' --port 9931')) {
-        Write-Host "$alias is already running or loading with $($ContextK)K context at http://${address}:9931/"
+        Write-Host "$alias is already running or loading with $($ContextK)K context at http://127.0.0.1:9931/"
+        foreach ($lanAddress in $endpoint.Addresses) { Write-Host "LAN chat: http://${lanAddress}:9931/" }
         exit 0
     }
     if (!$SwitchModel) { throw 'Another model is running. Use the batch file for the model you want.' }
@@ -57,7 +58,8 @@ if ($existing) {
     Wait-Process -Id $existing.ProcessId -Timeout 15 -ErrorAction SilentlyContinue
 }
 
-Write-Host "Loading $alias with $($ContextK)K context. Chat will be available at http://${address}:9931/"
+Write-Host "Loading $alias with $($ContextK)K context. Local chat: http://127.0.0.1:9931/"
+foreach ($lanAddress in $endpoint.Addresses) { Write-Host "LAN chat: http://${lanAddress}:9931/" }
 Write-Host 'Keep this window open. Press Ctrl+C to stop the model.'
 & $program --offline --model $modelFile --alias $alias --host $address --port 9931 --webui --no-webui-mcp-proxy --jinja --ctx-size $contextTokens --parallel 1 --flash-attn on --n-gpu-layers 999 @extra
 exit $LASTEXITCODE

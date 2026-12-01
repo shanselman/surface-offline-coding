@@ -6,14 +6,12 @@ if (Test-Path -LiteralPath $userConfig) {
 if (!$config.provider.surface.models) {
     $config = Get-Content "$PSScriptRoot\opencode.json" -Raw | ConvertFrom-Json -AsHashtable
 }
+$base = 'http://127.0.0.1:9931'
 if ($env:SURFACE_INFERENCE_LOOPBACK -eq '1') {
     $env:SURFACE_INFERENCE_KEY = Get-Content "$PSScriptRoot\api-key.txt" -Raw
-    $base = 'http://127.0.0.1:9931'
     $headers = @{ Authorization = "Bearer $env:SURFACE_INFERENCE_KEY" }
     $config.provider.surface.options.apiKey = '{env:SURFACE_INFERENCE_KEY}'
 } else {
-    $address = (& "$PSScriptRoot\Get-InferenceEndpoint.ps1").Address
-    $base = "http://${address}:9931"
     $headers = @{}
 }
 try {
