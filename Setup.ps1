@@ -1,4 +1,4 @@
-param([ValidateSet('RuntimeOnly','Coder','Flash','All')][string]$Model = 'All')
+param([ValidateSet('RuntimeOnly','Coder','Flash','Inkling','All')][string]$Model = 'All')
 
 $ErrorActionPreference = 'Stop'
 if ([System.Runtime.InteropServices.RuntimeInformation]::OSArchitecture -ne 'Arm64') {

@@ -18,9 +18,13 @@ try {
     $model = (Invoke-RestMethod "$base/v1/models" -Headers $headers -TimeoutSec 3).data[0].id
     $context = [int](Invoke-RestMethod "$base/props" -Headers $headers -TimeoutSec 3).default_generation_settings.n_ctx
 } catch {
-    throw 'Start Coder Next or Flash Next and wait for the model to finish loading before starting OpenCode.'
+    throw 'Start Coder Next, Flash Next or Inkling Mini and wait for the model to finish loading before starting OpenCode.'
 }
-if (!$config.provider.surface.models.Contains($model)) { throw "Unexpected model on the Surface server: $model" }
+if (!$config.provider.surface.models.Contains($model)) {
+    $bundled = (Get-Content "$PSScriptRoot\opencode.json" -Raw | ConvertFrom-Json -AsHashtable).provider.surface.models
+    if (!$bundled.Contains($model)) { throw "Unexpected model on the Surface server: $model" }
+    $config.provider.surface.models[$model] = $bundled[$model]
+}
 if ($context -le 0) { throw 'The server did not report a valid context limit.' }
 $config.model = "surface/$model"
 $config.small_model = $config.model

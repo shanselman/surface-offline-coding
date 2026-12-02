@@ -1,9 +1,9 @@
-param([ValidateSet('Coder','Flash','Nemotron','Qwen27','All')][string]$Model = 'All')
+param([ValidateSet('Coder','Flash','Inkling','Nemotron','Qwen27','All')][string]$Model = 'All')
 
 $ErrorActionPreference = 'Stop'
 $directory = New-Item -ItemType Directory -Force (Join-Path $PSScriptRoot 'models')
 $models = Get-Content (Join-Path $PSScriptRoot 'models.json') -Raw | ConvertFrom-Json
-foreach ($item in ($models | Where-Object { ($Model -eq 'All' -and $_.Group -in 'Coder','Flash') -or $_.Group -eq $Model })) {
+foreach ($item in ($models | Where-Object { ($Model -eq 'All' -and $_.Group -in 'Coder','Flash','Inkling') -or $_.Group -eq $Model })) {
     $file = Join-Path $directory.FullName $item.File
     if (!(Test-Path $file)) {
         Write-Host "Downloading $($item.File) with resume enabled."

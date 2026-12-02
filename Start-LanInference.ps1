@@ -1,13 +1,13 @@
 param(
-    [ValidateSet('Coder', 'Flash')][string]$Model = 'Coder',
+    [ValidateSet('Coder', 'Flash', 'Inkling')][string]$Model = 'Coder',
     [switch]$SwitchModel,
-    [ValidateSet(32, 64, 128)][int]$ContextK = 64,
+    [ValidateSet(32, 64, 128, 256)][int]$ContextK = 64,
     [switch]$PickContext
 )
 
 $ErrorActionPreference = 'Stop'
 if ($PickContext) {
-    $allowed = if ($Model -eq 'Flash') { @('32', '64', '128') } else { @('32', '64') }
+    $allowed = @('32', '64', '128', '256')
     $choices = $allowed -join ', '
     do {
         $selected = (Read-Host "Context in K tokens ($choices). Press Enter for $ContextK").Trim()
@@ -15,7 +15,6 @@ if ($PickContext) {
     } while ($selected -and $selected -notin $allowed)
     if ($selected) { $ContextK = [int]$selected }
 }
-if ($Model -eq 'Coder' -and $ContextK -eq 128) { throw 'Choose 32K or 64K for Coder Next.' }
 $contextTokens = $ContextK * 1024
 if (Test-Path -LiteralPath "$PSScriptRoot\storage.json") { $storage = Get-Content "$PSScriptRoot\storage.json" -Raw | ConvertFrom-Json }
 $endpoint = & "$PSScriptRoot\Get-InferenceEndpoint.ps1"
@@ -36,6 +35,10 @@ if ($Model -eq 'Flash') {
     $extra = @('--batch-size', '2048', '--ubatch-size', '512', '--lazy-mode', 'on',
         '--temp', '1.0', '--top-p', '0.95', '--top-k', '20', '--min-p', '0',
         '--spec-type', 'draft-mtp', '--spec-draft-n-max', '3', '--spec-draft-model', $draft)
+} elseif ($Model -eq 'Inkling') {
+    $alias = 'inkling-2-mini'
+    $modelFile = Join-Path $PSScriptRoot 'models\Inkling-2-Mini-NVFP4.gguf'
+    if (!(Test-Path $modelFile)) { throw "Missing Inkling 2 Mini model file: $modelFile" }
 } else {
     $alias = 'qwen3-coder-next'
     $modelFile = Join-Path $PSScriptRoot 'models\Qwen3-Coder-Next-Q4_K_M.gguf'

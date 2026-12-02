@@ -61,5 +61,12 @@
     "SHA256": "1bce504dfecd84153666928a41d8a66706f0158d3a317bc5196b72819d7dc529",
     "Bytes": 16564259744,
     "Group": "Qwen27"
+  },
+  {
+    "Url": "https://huggingface.co/ggml-org/Inkling-2-Mini-GGUF/resolve/0bdc580634ceac4c4d921f452777bf44228de9af/Inkling-2-Mini-NVFP4.gguf",
+    "File": "Inkling-2-Mini-NVFP4.gguf",
+    "SHA256": "d4fcaf47c7f3efbbe057bcf2e516076b7a517017308284b2032c92851edfbd37",
+    "Bytes": 17627963488,
+    "Group": "Inkling"
   }
 ]

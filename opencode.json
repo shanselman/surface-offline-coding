@@ -31,6 +31,14 @@
             "context": 65536,
             "output": 4096
           }
+        },
+        "inkling-2-mini": {
+          "name": "Inkling 2 Mini",
+          "tool_call": true,
+          "limit": {
+            "context": 65536,
+            "output": 4096
+          }
         }
       }
     }
