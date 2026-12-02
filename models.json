@@ -68,5 +68,12 @@
     "SHA256": "d4fcaf47c7f3efbbe057bcf2e516076b7a517017308284b2032c92851edfbd37",
     "Bytes": 17627963488,
     "Group": "Inkling"
+  },
+  {
+    "Url": "https://huggingface.co/unsloth/Inkling-2-Mini-GGUF/resolve/8078d149286eec7193795413b9e0643da6d11fa1/dspark-Inkling-2-Mini-Q8_0.gguf",
+    "File": "dspark-Inkling-2-Mini-Q8_0.gguf",
+    "SHA256": "3da00cf7c31bbe5662b3c0d373ecf782d74d32ef43990acc158ce60c2add72e0",
+    "Bytes": 503889952,
+    "Group": "Inkling"
   }
 ]

@@ -84,8 +84,15 @@ def configuration(name, context):
                    "draft-dflash", "--spec-draft-n-max", "7", "--spec-draft-model", str(draft),
                    "--spec-draft-backend-sampling", "--temp", "1.0", "--top-p", "0.95",
                    "--top-k", "20", "--min-p", "0"]
+    elif name == "inkling":
+        model = "Inkling-2-Mini-NVFP4.gguf"
+        draft = model_path("dspark-Inkling-2-Mini-Q8_0.gguf")
+        common += ["--temp", "1.0", "--top-p", "1.0", "--top-k", "0", "--min-p", "0",
+                   "--spec-type", "draft-dspark", "--spec-draft-n-max", "3",
+                   "--spec-draft-ngl", "999", "--spec-draft-model", str(draft)]
     else:
         model = "Qwen3-Coder-Next-Q4_K_M.gguf"
+        common += ["--spec-type", "ngram-mod"]
     return [str(ROOT / "cuda" / "llama-server.exe"), "--model", str(model_path(model)), *common]
 
 
@@ -94,8 +101,9 @@ def completion(model, prompt, limit, thinking=False):
     reply = api("/v1/chat/completions", {
         "model": model, "messages": [{"role": "user", "content": prompt}],
         "temperature": 0, "max_tokens": limit, "cache_prompt": False,
-        "chat_template_kwargs": {"enable_thinking": thinking},
-    }, timeout=900)
+        "chat_template_kwargs": {"enable_thinking": thinking,
+                                 "reasoning_effort": "high" if thinking else "none"},
+    }, timeout=2400)
     choice = reply["choices"][0]
     return {"seconds": round(time.perf_counter() - started, 3), "usage": reply.get("usage"),
             "timings": reply.get("timings"), "content": choice["message"].get("content"),
@@ -126,7 +134,7 @@ def save(path, result):
 
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument("model", choices=["coder-next", "flash-gguf", "qwen-27b", "nemotron-super"])
+    parser.add_argument("model", choices=["coder-next", "flash-gguf", "inkling", "qwen-27b", "nemotron-super"])
     parser.add_argument("context", type=int)
     parser.add_argument("--agent", action="store_true")
     args = parser.parse_args()
@@ -156,7 +164,7 @@ def main():
             save(out / "metrics.json", result)
             target = int(args.context * 0.90)
             prompt, lines = long_prompt(target)
-            result["long"] = completion(args.model, prompt, 128)
+            result["long"] = completion(args.model, prompt, 1024)
             result["long"]["filler_lines"] = lines
             answer = result["long"].get("content") or ""
             result["long"]["passed"] = bool(re.search(r"(?<![<>=])<(?![=>])", answer)) and "RTX-417592" in answer

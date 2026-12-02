@@ -12,7 +12,7 @@ Set-Location surface-offline-coding
 pwsh -NoProfile -ExecutionPolicy Bypass -File .\Setup.ps1 -Model All
 ```
 
-Use `-Model Coder` for a 45.2 GiB model download, `-Model Flash` for 91.1 GiB including the draft, or `-Model Inkling` for 16.4 GiB. Budget 160 GiB free to restore all three models and the tools. Download URLs pin the exact model revisions and verify sizes and SHA-256 hashes. The downloader can resume partial transfers. If you already have these exact GGUFs, place them in `models` using their original filenames, then rerun setup to verify and reuse them.
+Use `-Model Coder` for a 45.2 GiB model download, `-Model Flash` for 91.1 GiB including the draft, or `-Model Inkling` for 16.9 GiB including the draft. Budget 160 GiB free to restore all three models and the tools. Download URLs pin the exact model revisions and verify sizes and SHA-256 hashes. The downloader can resume partial transfers. If you already have these exact GGUFs, place them in `models` using their original filenames, then rerun setup to verify and reuse them.
 
 Setup pins llama.cpp b12843 and its CUDA 13.5 ARM64 runtime, plus OpenCode 1.19.6. It verifies archives against their GitHub release digests. Use `-Model RuntimeOnly` to restore these tools separately, or run `Get-Models.ps1 -Model Flash` to add the large model later.
 
@@ -47,11 +47,33 @@ Remove-NetFirewallRule -Name ((& .\Get-InferenceEndpoint.ps1).RuleName)
 
 | Model | Where it fits | Measured on this Surface |
 | --- | --- | --- |
-| Qwen3-Coder-Next Q4_K_M, 80B / 3B active | Fast edits and short iterations | 74 output tokens/s on a short API test. 1 of 3 coding patches passed. |
-| Qwen3.8 Flash Next UD-IQ4_XS, 125B / 6B active, with Q8 MTP draft | Harder bugs and changes across files | 66.6 GiB GPU use at startup, about 29 s to load. All 3 patches passed, with 2 of 3 OpenCode runs finishing within 240 s. |
-| Inkling 2 Mini NVFP4, 26.4B / 3.4B active (looped MoE) | Long-context work with the most memory headroom | 25 GiB GPU use at 256K, about 7 s to load, 42 output tokens/s on a short API test. Coding patches not yet measured. |
+| Qwen3-Coder-Next Q4_K_M, 80B / 3B active, with n-gram self-speculation | Fast edits and short iterations | 77 output tokens/s writing new code, 93 rewriting an existing file. 1 of 3 coding patches passed. |
+| Qwen3.8 Flash Next UD-IQ4_XS, 125B / 6B active, with Q8 MTP draft | Harder bugs and changes across files | 66 output tokens/s writing, 69 editing. 66.6 GiB GPU use at startup, about 29 s to load. All 3 patches passed, with 2 of 3 OpenCode runs finishing within 240 s. |
+| Inkling 2 Mini NVFP4, 26.4B / 3.4B active (looped MoE), with DSpark draft | Long-context work with the most memory headroom | 48 output tokens/s writing, 56 editing. About 7 s to load. Coding patches not yet measured. |
 
-All three load at 256K context with one slot on the 80 GiB GPU allocation: Coder Next uses about 53 GiB, Flash Next about 74 GiB and Inkling 2 Mini about 25 GiB, including about 2 GiB of idle desktop use. Flash Next at 256K leaves little headroom, so close other GPU apps first. These are load and short-request checks; long-prompt accuracy and prefill time at 256K have not been measured. Prefill is slow at this size: Flash Next took about 200 s for a 118K-token prompt.
+### 256K context
+
+All three launchers offer 256K (262,144 tokens) with one slot on the 80 GiB GPU allocation. Each model was loaded at 256K and given a single synthetic repository prompt of about 236K tokens with a buggy retry check and calibration ID planted halfway through:
+
+| Model | GPU use at 256K | Time to read 236K tokens | Result |
+| --- | --- | --- | --- |
+| Coder Next | 52.8 GiB | 246 s (962 tokens/s) | Correct fix and ID |
+| Flash Next | 74.1 GiB | 370 s (638 tokens/s) | Found the ID, wrong operator |
+| Inkling 2 Mini | 28.9 GiB | 673 s (354 tokens/s) | Correct fix and ID |
+
+GPU use includes about 2 GiB of idle desktop use. Flash Next at 256K leaves little headroom, so close other GPU apps first. Flash Next gave the same wrong operator at 32K, 64K and 128K with thinking disabled, so its miss is not caused by the long context. Reading a full window takes minutes. OpenCode reuses the server's prompt cache between turns, so later turns only process new tokens. This is one synthetic probe per model; it doesn't measure quality across a real repository.
+
+### Speed settings
+
+Each launcher uses the fastest speculative decoding measured with `benchmark_speed.py` on this Surface (median of 3 runs each, recommended sampling, 32K context):
+
+| Model | Without speculation (write / edit) | Launcher setting (write / edit) | Also tried |
+| --- | --- | --- | --- |
+| Coder Next | 77 / 73 | `ngram-mod`: 74 / 93 | — |
+| Flash Next | — | MTP, 3 tokens: 66 / 69 | MTP 2: 61 / 62; MTP 3 + ngram: 61 / 62 |
+| Inkling 2 Mini | 38 / 37 | DSpark, 3 tokens: 48 / 56 | DSpark 2: 40 / 45; DSpark 4: 36 / 46; ngram only: 38 / 48; DSpark 2 + ngram: 46 / 54; DSpark 3 + ngram: 43 / 48 |
+
+Results from published reports are similar: about 50 tokens/s for Inkling 2 Mini under vLLM on DGX Spark, and 56 with its drafter. The community Flash Next FP4 TensorFold engine measured 56 tokens/s on this machine, below the GGUF/MTP path. Much higher figures online come from GPUs with far more memory bandwidth, such as the RTX 5090. A larger batch did not speed up Inkling's prompt reading (740 vs 722 tokens/s at 59K).
 
 Inkling 2 Mini's model card warns that it can loop while debugging and may delete or overwrite files without confirmation. The included OpenCode profile allows shell commands without prompts, so use it in a project under version control.
 

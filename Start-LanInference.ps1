@@ -38,11 +38,17 @@ if ($Model -eq 'Flash') {
 } elseif ($Model -eq 'Inkling') {
     $alias = 'inkling-2-mini'
     $modelFile = Join-Path $PSScriptRoot 'models\Inkling-2-Mini-NVFP4.gguf'
-    if (!(Test-Path $modelFile)) { throw "Missing Inkling 2 Mini model file: $modelFile" }
+    $draft = Join-Path $PSScriptRoot 'models\dspark-Inkling-2-Mini-Q8_0.gguf'
+    foreach ($file in @($modelFile, $draft)) {
+        if (!(Test-Path -LiteralPath $file)) { throw "Missing Inkling 2 Mini model file: $file" }
+    }
+    $extra = @('--temp', '1.0', '--top-p', '1.0', '--top-k', '0', '--min-p', '0',
+        '--spec-type', 'draft-dspark', '--spec-draft-n-max', '3', '--spec-draft-ngl', '999', '--spec-draft-model', $draft)
 } else {
     $alias = 'qwen3-coder-next'
     $modelFile = Join-Path $PSScriptRoot 'models\Qwen3-Coder-Next-Q4_K_M.gguf'
     if (!(Test-Path $modelFile)) { throw "Missing Coder Next model file: $modelFile" }
+    $extra = @('--spec-type', 'ngram-mod')
 }
 
 $existing = Get-CimInstance Win32_Process -Filter "Name='llama-server.exe'" |

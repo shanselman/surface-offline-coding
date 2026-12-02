@@ -9,11 +9,15 @@ Run on Windows ARM64 after restoring the runtime and models with `Setup.ps1`. Th
 .\Run-Matrix.ps1 -Suite Challengers
 ```
 
-Run `python .\benchmark_matrix.py flash-gguf 65536` to repeat an individual configuration. Other accepted IDs are `coder-next`, `qwen-27b`, and `nemotron-super`. The challenges use one request slot. The Qwen3.8-27B test uses the exact pinned Q4_K_M target and DFlash2 draft from the NVIDIA recipe. The 120B Nemotron starts at 8K using the upstream NVFP4 GGUF. Both are text-only tests. Model revisions, byte counts and checksums are in `models.json`.
+Run `python .\benchmark_matrix.py flash-gguf 65536` to repeat an individual configuration. Other accepted IDs are `coder-next`, `inkling`, `qwen-27b`, and `nemotron-super`. `flash-gguf`, `coder-next` and `inkling` use the launcher settings. Use context `262144` for the 256K probe; at that size each run takes 5–12 minutes. The challenges use one request slot. The Qwen3.8-27B test uses the exact pinned Q4_K_M target and DFlash2 draft from the NVIDIA recipe. The 120B Nemotron starts at 8K using the upstream NVFP4 GGUF. Both are text-only tests. Model revisions, byte counts and checksums are in `models.json`.
 
 The standard short request asks for a stable priority queue algorithm and caps generation at 256 tokens. Decode rate comes from llama.cpp timings. The long request inserts a buggy retry condition and calibration ID halfway into generated JavaScript, at approximately 90% of the configured context. The score requires the correct operator and ID. The long workload is a synthetic probe. Each configuration sees roughly the same fraction of its context, so the long-prompt latencies reflect different input lengths.
 
 The optional OpenCode portion uses three fresh JavaScript projects with deterministic assertions. `compare.py` starts each task with an untouched fixture, captures tool events, then independently runs the assertions. The agent limit is 240 seconds per task. A timeout and a failing patch are recorded independently in the report when the patch can be replayed.
+
+## Decode speed presets
+
+`python .\benchmark_speed.py coder coder-ngram inkling inkling-dspark3` starts each named preset on port 9932 and measures decode speed for two workloads: writing a new module and returning a whole file with a small edit. The edit workload rewards speculation that copies from the prompt. Use `--help` to list presets. Results append to `comparison\speed.jsonl`. Sampling uses each model's recommended settings, so runs vary; compare medians over at least three repeats.
 
 ## Experimental TensorFold path
 
