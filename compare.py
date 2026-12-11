@@ -89,11 +89,23 @@ assert.equal(s.get('b'),3);
 ]
 
 
+# Thinking models such as Qwen4 can spend more than 4096 tokens reasoning before their first edit.
+def model_output_limit(model):
+    bundled = json.loads((ROOT / "opencode.json").read_text(encoding="utf-8-sig"))
+    for provider in bundled.get("provider", {}).values():
+        limit = provider.get("models", {}).get(model, {}).get("limit", {})
+        if "output" in limit:
+            return limit["output"]
+    return 4096
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("model")
     parser.add_argument("endpoint")
     parser.add_argument("--context", type=int, default=32768)
+    parser.add_argument("--output", type=int,
+                        help="output token limit; defaults to the model's limit in opencode.json, else 4096")
     args = parser.parse_args()
     output = ROOT / "comparison" / args.model
     output.mkdir(parents=True, exist_ok=True)
@@ -104,6 +116,7 @@ def main():
     models = config["provider"]["surface"]["models"]
     models[args.model] = models.pop("qwen3-coder-next")
     models[args.model]["limit"]["context"] = args.context
+    models[args.model]["limit"]["output"] = args.output or model_output_limit(args.model)
     config_path = output / "config.json"
     config_path.write_text(json.dumps(config), encoding="utf-8")
     env = dict(os.environ, OPENCODE_CONFIG=str(config_path), OPENCODE_DISABLE_MODELS_FETCH="1",

@@ -52,7 +52,7 @@ Remove-NetFirewallRule -Name ((& .\Get-InferenceEndpoint.ps1).RuleName)
 | Qwen3-Coder-Next Q4_K_M, 80B / 3B active, with n-gram self-speculation | Fast edits and short iterations | 77 output tokens/s writing new code, 93 rewriting an existing file. 1 of 3 coding patches passed. |
 | Qwen3.8 Flash Next UD-IQ4_XS, 125B / 6B active, with Q8 MTP draft | Harder bugs and changes across files | 66 output tokens/s writing, 69 editing. 66.6 GiB GPU use at startup, about 29 s to load. All 3 patches passed, with 2 of 3 OpenCode runs finishing within 240 s. |
 | Inkling 2 Mini NVFP4, 26.4B / 3.4B active (looped MoE), with DSpark draft | Long-context work with the most memory headroom | 48 output tokens/s writing, 56 editing. About 7 s to load. Coding patches not yet measured. |
-| Qwen4-35B-A3B Q8_0, 35B / 3B active plus a 20B n-gram table, with built-in MTP | The longest contexts, up to 512K | 72 output tokens/s on a short reply at 64K. 38 GiB GPU use, about 20 s to load. Coding patches not yet measured. |
+| Qwen4-35B-A3B Q8_0, 35B / 3B active plus a 20B n-gram table, with built-in MTP | The longest contexts, up to 512K | 72 output tokens/s on a short reply at 64K. 38 GiB GPU use, about 20 s to load. Passed 3 of 3 coding tasks (see below). |
 
 ### 256K context
 
@@ -96,12 +96,16 @@ Inkling 2 Mini's model card warns that it can loop while debugging and may delet
 
 The coding comparison used a 32,768-token context and one active slot for both models. The three single-run JavaScript tasks use fresh fixtures and independently executed assertions. Flash Next took 89 s and 227 s on the completed tasks. Its cache patch independently passed the assertions after the agent timed out at 240 s. Coder Next took 21–26 s per task. These numbers characterize this sample, model quantizations and harness configuration.
 
+Qwen4-35B-A3B passed all three tasks against the launcher's 128K server, but the 3/3 combines runs with different output limits. With the 4,096-token output limit that compare.py then applied to every model, it passed nested-ranges in 36 s and async-cache in 124 s. It failed inventory-ledger at the 240 s timeout before making any edit. A rerun with a 900 s timeout showed why: it stopped at exactly 4,096 output tokens while still reasoning. With a 16,384-token limit, which matches its OpenCode profile, it passed in 101 s after a reasoning step of about 3,830 tokens. Flash Next's results above used the old 4,096 limit. Each task was a single run. compare.py now uses each model's output limit from `opencode.json` (16,384 for Qwen4, 4,096 for the others); pass `--output` to override it.
+
 With the relevant model running, repeat the comparison using Python 3 and Node.js:
 
 ```powershell
 python .\compare.py qwen3-coder-next http://127.0.0.1:9931/v1
 # Switch models with Start Flash Next.cmd, then run:
 python .\compare.py qwen3.8-flash-next http://127.0.0.1:9931/v1
+# Or, with Start Qwen4.cmd running:
+python .\compare.py qwen4-35b-a3b http://127.0.0.1:9931/v1
 ```
 
 Results and raw logs land in the ignored `comparison` directory.
