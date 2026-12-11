@@ -18,7 +18,7 @@ try {
     $model = (Invoke-RestMethod "$base/v1/models" -Headers $headers -TimeoutSec 3).data[0].id
     $context = [int](Invoke-RestMethod "$base/props" -Headers $headers -TimeoutSec 3).default_generation_settings.n_ctx
 } catch {
-    throw 'Start Coder Next, Flash Next or Inkling Mini and wait for the model to finish loading before starting OpenCode.'
+    throw 'Start Coder Next, Flash Next, Inkling Mini or Qwen4 and wait for the model to finish loading before starting OpenCode.'
 }
 if (!$config.provider.surface.models.Contains($model)) {
     $bundled = (Get-Content "$PSScriptRoot\opencode.json" -Raw | ConvertFrom-Json -AsHashtable).provider.surface.models
@@ -30,6 +30,8 @@ $config.model = "surface/$model"
 $config.small_model = $config.model
 $config.provider.surface.options.baseURL = "$base/v1"
 $config.provider.surface.models[$model].limit.context = $context
+# Keep room for the prompt when a long thinking budget meets a small context.
+$config.provider.surface.models[$model].limit.output = [Math]::Min([int]$config.provider.surface.models[$model].limit.output, [int]($context / 2))
 $env:OPENCODE_CONFIG_CONTENT = $config | ConvertTo-Json -Depth 12 -Compress
 $env:OPENCODE_DISABLE_MODELS_FETCH = '1'
 $env:OPENCODE_DISABLE_AUTOUPDATE = '1'

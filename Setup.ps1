@@ -1,4 +1,7 @@
-param([ValidateSet('RuntimeOnly','Coder','Flash','Inkling','All')][string]$Model = 'All')
+param(
+    [ValidateSet('RuntimeOnly','Coder','Flash','Inkling','Qwen4','All')][string]$Model = 'All',
+    [string]$ModelDirectory
+)
 
 $ErrorActionPreference = 'Stop'
 if ([System.Runtime.InteropServices.RuntimeInformation]::OSArchitecture -ne 'Arm64') {
@@ -6,8 +9,8 @@ if ([System.Runtime.InteropServices.RuntimeInformation]::OSArchitecture -ne 'Arm
 }
 $downloads = New-Item -ItemType Directory -Force (Join-Path $PSScriptRoot 'downloads')
 $releases = @(
-    @{ Repo='ggml-org/llama.cpp'; Tag='b12843'; File='llama-b12843-bin-win-cuda-13.5-arm64.zip'; Folder='cuda' }
-    @{ Repo='ggml-org/llama.cpp'; Tag='b12843'; File='cudart-llama-bin-win-cuda-13.5-arm64.zip'; Folder='cuda' }
+    @{ Repo='ggml-org/llama.cpp'; Tag='b13146'; File='llama-b13146-bin-win-cuda-13.5-arm64.zip'; Folder='cuda' }
+    @{ Repo='ggml-org/llama.cpp'; Tag='b13146'; File='cudart-llama-bin-win-cuda-13.5-arm64.zip'; Folder='cuda' }
     @{ Repo='anomalyco/opencode'; Tag='v1.19.6'; File='opencode-windows-arm64.zip'; Folder='opencode' }
 )
 foreach ($release in $releases) {
@@ -24,7 +27,11 @@ foreach ($release in $releases) {
     if (('sha256:' + (Get-FileHash $zip).Hash) -ne $asset.digest) { throw "Checksum failed for $($release.File)" }
     Expand-Archive $zip (Join-Path $PSScriptRoot $release.Folder) -Force
 }
-if ($Model -ne 'RuntimeOnly') { & (Join-Path $PSScriptRoot 'Get-Models.ps1') -Model $Model }
+if ($Model -ne 'RuntimeOnly') {
+    $modelArgs = @{ Model = $Model }
+    if ($ModelDirectory) { $modelArgs.ModelDirectory = $ModelDirectory }
+    & (Join-Path $PSScriptRoot 'Get-Models.ps1') @modelArgs
+}
 & (Join-Path $PSScriptRoot 'cuda\llama-server.exe') --list-devices
 if ($LASTEXITCODE) { throw 'llama.cpp device check failed.' }
 & (Join-Path $PSScriptRoot 'opencode\opencode.exe') --version

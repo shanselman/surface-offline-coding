@@ -75,5 +75,19 @@
     "SHA256": "3da00cf7c31bbe5662b3c0d373ecf782d74d32ef43990acc158ce60c2add72e0",
     "Bytes": 503889952,
     "Group": "Inkling"
+  },
+  {
+    "Url": "https://huggingface.co/unsloth/Qwen4-35B-A3B-GGUF/resolve/3260a77d6f04ad2a5b227b1915b6a1d148140fad/Q8_0/Qwen4-35B-A3B-Q8_0-00001-of-00002.gguf",
+    "File": "Qwen4-35B-A3B-Q8_0-00001-of-00002.gguf",
+    "SHA256": "6c05843b3969dfe5cddd363859390cbd3c945442feee71928c03a15ac539ba04",
+    "Bytes": 38232743776,
+    "Group": "Qwen4"
+  },
+  {
+    "Url": "https://huggingface.co/unsloth/Qwen4-35B-A3B-GGUF/resolve/3260a77d6f04ad2a5b227b1915b6a1d148140fad/Q8_0/Qwen4-35B-A3B-Q8_0-00002-of-00002.gguf",
+    "File": "Qwen4-35B-A3B-Q8_0-00002-of-00002.gguf",
+    "SHA256": "537fac733dd303202d4d13e517fd27eb0726b4e6452a45ae6540fa5db067ba0e",
+    "Bytes": 21760487616,
+    "Group": "Qwen4"
   }
 ]

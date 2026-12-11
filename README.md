@@ -1,6 +1,6 @@
 # Surface RTX Spark offline coding
 
-Recover the tested Windows ARM64 CUDA stack, three models, the browser chat, and OpenCode. Setup needs internet access. Once the downloads finish, the inference launcher loads local files in offline mode.
+Recover the tested Windows ARM64 CUDA stack, four models, the browser chat, and OpenCode. Setup needs internet access. Once the downloads finish, the inference launcher loads local files in offline mode.
 
 ## Restore
 
@@ -12,18 +12,20 @@ Set-Location surface-offline-coding
 pwsh -NoProfile -ExecutionPolicy Bypass -File .\Setup.ps1 -Model All
 ```
 
-Use `-Model Coder` for a 45.2 GiB model download, `-Model Flash` for 91.1 GiB including the draft, or `-Model Inkling` for 16.9 GiB including the draft. Budget 160 GiB free to restore all three models and the tools. Download URLs pin the exact model revisions and verify sizes and SHA-256 hashes. The downloader can resume partial transfers. If you already have these exact GGUFs, place them in `models` using their original filenames, then rerun setup to verify and reuse them.
+Use `-Model Coder` for a 45.2 GiB model download, `-Model Flash` for 91.1 GiB including the draft, `-Model Inkling` for 16.9 GiB including the draft, or `-Model Qwen4` for 55.9 GiB. Budget 215 GiB free to restore all four models and the tools. Download URLs pin the exact model revisions and verify sizes and SHA-256 hashes. The downloader can resume partial transfers and checks free space first.
 
-Setup pins llama.cpp b12843 and its CUDA 13.5 ARM64 runtime, plus OpenCode 1.19.6. It verifies archives against their GitHub release digests. Use `-Model RuntimeOnly` to restore these tools separately, or run `Get-Models.ps1 -Model Flash` to add the large model later.
+Models download to `%USERPROFILE%\LocalModels\localcoding` on C: by default, so the checkout can live on a small Dev Drive. To use another folder, run `.\Get-Models.ps1 -ModelDirectory E:\Models` (or pass `-ModelDirectory` to `Setup.ps1`). This saves `ModelDirectory` in the ignored `storage.json`. The launchers and downloader also find GGUFs in the checkout's `models` folder and in an existing `FlashWeights` folder, so earlier installs keep working. If you already have these exact GGUFs, place them in any of those folders using their original filenames, then rerun setup to verify and reuse them.
+
+Setup pins llama.cpp b13146 (needed for Qwen4) and its CUDA 13.5 ARM64 runtime, plus OpenCode 1.19.6. It verifies archives against their GitHub release digests. Use `-Model RuntimeOnly` to restore these tools separately, or run `Get-Models.ps1 -Model Flash` to add the large model later.
 
 ## Use
 
-1. Double-click **Start Coder Next.cmd**, **Start Flash Next.cmd** or **Start Inkling Mini.cmd**. Press Enter for **64K**, or type **32**, **128** or **256** (262,144 tokens). Keep the server window open. Each launcher switches the model or context in this checkout. If the original installation is running already, stop its server first to free GPU memory.
+1. Double-click **Start Coder Next.cmd**, **Start Flash Next.cmd**, **Start Inkling Mini.cmd** or **Start Qwen4.cmd**. Press Enter for **64K**, or type **32**, **128** or **256** (262,144 tokens). Qwen4 also offers **512** (524,288 tokens). Keep the server window open. Each launcher switches the model or context in this checkout. If the original installation is running already, stop its server first to free GPU memory.
 2. After the model has loaded, open the chat URL printed by the launcher. The local fallback is [Llama Chat](http://127.0.0.1:9931/). Append `/v1` for the OpenAI-compatible API.
 3. Double-click **Start OpenCode.cmd** and choose a project folder. OpenCode reads the live model and context limit. Reopen it after switching models or contexts.
 4. Press Ctrl+C in the server window to stop it.
 
-Setup installs the included `opencode.json` to `%USERPROFILE%\.config\opencode\opencode.json` when neither `opencode.json` nor `opencode.jsonc` is already there. The launcher uses a user JSON config with a Surface provider when available and falls back to the included profile. Models missing from the user config are taken from the included profile. All three models have tool calling enabled. The included profile allows shell commands without approval prompts and leaves OpenCode's built-in web tools disabled. The launcher leaves proxy settings alone.
+Setup installs the included `opencode.json` to `%USERPROFILE%\.config\opencode\opencode.json` when neither `opencode.json` nor `opencode.jsonc` is already there. The launcher uses a user JSON config with a Surface provider when available and falls back to the included profile. Models missing from the user config are taken from the included profile. All four models have tool calling enabled. The included profile allows shell commands without approval prompts and leaves OpenCode's built-in web tools disabled. The launcher leaves proxy settings alone.
 
 ### Home LAN
 
@@ -50,6 +52,7 @@ Remove-NetFirewallRule -Name ((& .\Get-InferenceEndpoint.ps1).RuleName)
 | Qwen3-Coder-Next Q4_K_M, 80B / 3B active, with n-gram self-speculation | Fast edits and short iterations | 77 output tokens/s writing new code, 93 rewriting an existing file. 1 of 3 coding patches passed. |
 | Qwen3.8 Flash Next UD-IQ4_XS, 125B / 6B active, with Q8 MTP draft | Harder bugs and changes across files | 66 output tokens/s writing, 69 editing. 66.6 GiB GPU use at startup, about 29 s to load. All 3 patches passed, with 2 of 3 OpenCode runs finishing within 240 s. |
 | Inkling 2 Mini NVFP4, 26.4B / 3.4B active (looped MoE), with DSpark draft | Long-context work with the most memory headroom | 48 output tokens/s writing, 56 editing. About 7 s to load. Coding patches not yet measured. |
+| Qwen4-35B-A3B Q8_0, 35B / 3B active plus a 20B n-gram table, with built-in MTP | The longest contexts, up to 512K | 72 output tokens/s on a short reply at 64K. 38 GiB GPU use, about 20 s to load. Coding patches not yet measured. |
 
 ### 256K context
 
@@ -62,6 +65,20 @@ All three launchers offer 256K (262,144 tokens) with one slot on the 80 GiB GPU 
 | Inkling 2 Mini | 28.9 GiB | 673 s (354 tokens/s) | Correct fix and ID |
 
 GPU use includes about 2 GiB of idle desktop use. Flash Next at 256K leaves little headroom, so close other GPU apps first. Flash Next gave the same wrong operator at 32K, 64K and 128K with thinking disabled, so its miss is not caused by the long context. Reading a full window takes minutes. OpenCode reuses the server's prompt cache between turns, so later turns only process new tokens. This is one synthetic probe per model; it doesn't measure quality across a real repository.
+
+### Qwen4-35B-A3B and 512K context
+
+The Qwen4 launcher uses Unsloth's Q8_0 GGUF at a pinned revision. Its second shard holds only the 20B-entry n-gram (Engram) table. The launcher keeps that table on the CPU side and reads rows from disk on demand (`-ot per_layer_token_embd=CPU --lazy-mode on`), so it doesn't take GPU memory or stay resident in RAM. Keep both shards in the same folder. Speculative decoding uses the MTP layer built into the first shard, which includes Qwen's December 7 MTP update. Sampling follows the model card's thinking-mode settings: temperature 1.0, top-p 0.95, top-k 20, min-p 0.
+
+Qwen4 is trained for 1,048,576 tokens and keeps a KV cache on only 10 of its 40 layers, so the launcher also offers 512K. One loopback probe on this Surface, with the default 72 GiB page file:
+
+| Context | GPU use | Probe | Result |
+| --- | --- | --- | --- |
+| 64K | 38.8 GiB | Short coding reply | Correct. 72 output tokens/s; MTP accepted 99 of 138 drafted tokens |
+| 512K | 52.8 GiB | Passphrase at 50% of a 206,508-token prompt | Found. 1,083 tokens/s prefill (191 s), 48 tokens/s output |
+| 512K | 52.8 GiB | Passphrase at 90% of a 471,249-token prompt | Found. 845 tokens/s prefill (557 s), 43 tokens/s output |
+
+GPU use includes about 1.4 GiB of idle desktop use. The server's committed memory reached about 61 GiB during the 471K probe. If Windows reports low virtual memory at 512K, close other apps or raise the page file. Start at 64K and step up as needed. Thinking is on by default; OpenCode's output limit for Qwen4 is 16,384 tokens, capped at half the context.
 
 ### Speed settings
 
@@ -97,11 +114,11 @@ For the expanded context sweep, NVIDIA DFlash2 recipe and TensorFold comparison,
 - **FP4 performance experiment.** NVIDIA publishes Flash Next FP4 Local and documents a vLLM recipe for Linux DGX Spark. A community native Windows ARM64 TensorFold port reports roughly 99 tokens/s in its own test. Treat that as a separate backend experiment and measure it on the same coding tasks before relying on it. [NVIDIA FP4 checkpoint](https://huggingface.co/nvidia/Qwen3.8-Flash-Next-FP4-Local) · [Community Windows port](https://forums.developer.nvidia.com/t/99-tok-s-native-windows-arm64-inference-on-rtx-spark-qwen3-8-flash-next-fp4-recipe-one-click-release/389832)
 - **A second 120B-class architecture.** Nemotron 3.5 Super VL NVFP4 has 120B total and 12B active parameters. The text-only trial below uses the upstream llama.cpp GGUF and starts at 8K context to leave room for runtime buffers. The 71.6 GiB file is optional, and this configuration has yet to be measured on the Surface. [NVIDIA model card](https://huggingface.co/nvidia/NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-NVFP4) · [Upstream GGUF](https://huggingface.co/ggml-org/NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-GGUF)
 
-For the optional Nemotron trial, stop the other model first:
+For the optional Nemotron trial, stop the other model first. The download goes to your model folder (by default `%USERPROFILE%\LocalModels\localcoding`):
 
 ```powershell
 .\Get-Models.ps1 -Model Nemotron
-.\cuda\llama-server.exe --offline --model .\models\NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-NVFP4.gguf --alias nemotron-super --host 127.0.0.1 --port 9931 --no-webui-mcp-proxy --jinja --ctx-size 8192 --parallel 1 --flash-attn on --n-gpu-layers 999
+.\cuda\llama-server.exe --offline --model "$env:USERPROFILE\LocalModels\localcoding\NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-NVFP4.gguf" --alias nemotron-super --host 127.0.0.1 --port 9931 --no-webui-mcp-proxy --jinja --ctx-size 8192 --parallel 1 --flash-attn on --n-gpu-layers 999
 ```
 
 Run the same assertions from a second terminal with `python .\compare.py nemotron-super http://127.0.0.1:9931/v1 --context 8192`.

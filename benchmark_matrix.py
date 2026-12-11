@@ -1,6 +1,7 @@
 """Run one local llama.cpp configuration and save reproducible measurements."""
 import argparse
 import json
+import os
 from pathlib import Path
 import re
 import subprocess
@@ -50,17 +51,17 @@ def gpu():
 
 
 def model_path(name):
-    direct = MODEL_DIR / name
-    if direct.is_file():
-        return direct
+    """Search the same folders as ModelStorage.ps1, plus legacy benchmark folders."""
     storage_file = ROOT / "storage.json"
-    if storage_file.is_file():
-        storage = json.loads(storage_file.read_text(encoding="utf-8-sig"))
-        for key in ("FlashWeights", "BenchmarkModels"):
-            if key in storage:
-                candidate = Path(storage[key]) / name
-                if candidate.is_file():
-                    return candidate
+    storage = json.loads(storage_file.read_text(encoding="utf-8-sig")) if storage_file.is_file() else {}
+    default = Path(os.environ.get("USERPROFILE", "")) / "LocalModels" / "localcoding"
+    directories = [Path(os.path.expandvars(storage["ModelDirectory"]))] if storage.get("ModelDirectory") else []
+    directories += [default, MODEL_DIR]
+    directories += [Path(storage[key]) for key in ("FlashWeights", "BenchmarkModels") if storage.get(key)]
+    for directory in directories:
+        candidate = directory / name
+        if candidate.is_file():
+            return candidate
     raise FileNotFoundError(f"Missing model file: {name}")
 
 

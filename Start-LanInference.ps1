@@ -1,13 +1,16 @@
 param(
-    [ValidateSet('Coder', 'Flash', 'Inkling')][string]$Model = 'Coder',
+    [ValidateSet('Coder', 'Flash', 'Inkling', 'Qwen4')][string]$Model = 'Coder',
     [switch]$SwitchModel,
-    [ValidateSet(32, 64, 128, 256)][int]$ContextK = 64,
+    [ValidateSet(32, 64, 128, 256, 512)][int]$ContextK = 64,
     [switch]$PickContext
 )
 
 $ErrorActionPreference = 'Stop'
+. "$PSScriptRoot\ModelStorage.ps1"
+# Qwen4 is trained for 1M tokens and keeps KV only on 10 of 40 layers, so 512K fits the 80 GiB allocation.
+$allowed = if ($Model -eq 'Qwen4') { @('32', '64', '128', '256', '512') } else { @('32', '64', '128', '256') }
+if ("$ContextK" -notin $allowed) { throw "$Model supports up to $($allowed[-1])K context." }
 if ($PickContext) {
-    $allowed = @('32', '64', '128', '256')
     $choices = $allowed -join ', '
     do {
         $selected = (Read-Host "Context in K tokens ($choices). Press Enter for $ContextK").Trim()
@@ -16,7 +19,7 @@ if ($PickContext) {
     if ($selected) { $ContextK = [int]$selected }
 }
 $contextTokens = $ContextK * 1024
-if (Test-Path -LiteralPath "$PSScriptRoot\storage.json") { $storage = Get-Content "$PSScriptRoot\storage.json" -Raw | ConvertFrom-Json }
+$storage = Get-StorageSettings
 $endpoint = & "$PSScriptRoot\Get-InferenceEndpoint.ps1"
 $address = $endpoint.BindAddress
 $program = $endpoint.Program
@@ -26,28 +29,33 @@ if ($address -eq '127.0.0.1') {
 $extra = @()
 if ($Model -eq 'Flash') {
     $alias = 'qwen3.8-flash-next'
-    $directory = if ($storage.FlashWeights) { $storage.FlashWeights } else { Join-Path $PSScriptRoot 'models' }
-    $modelFile = Join-Path $directory 'Qwen3.8-Flash-Next-UD-IQ4_XS-00001-of-00004.gguf'
-    $draft = Join-Path $directory 'mtp-Qwen3.8-Flash-Next-Q8_0.gguf'
-    foreach ($file in @($modelFile, $draft)) {
-        if (!(Test-Path -LiteralPath $file)) { throw "Missing Flash Next model file: $file" }
-    }
+    $modelFile = Find-ModelFile 'Qwen3.8-Flash-Next-UD-IQ4_XS-00001-of-00004.gguf' 'Flash' 'Flash Next'
+    $draft = Find-ModelFile 'mtp-Qwen3.8-Flash-Next-Q8_0.gguf' 'Flash' 'Flash Next'
     $extra = @('--batch-size', '2048', '--ubatch-size', '512', '--lazy-mode', 'on',
         '--temp', '1.0', '--top-p', '0.95', '--top-k', '20', '--min-p', '0',
         '--spec-type', 'draft-mtp', '--spec-draft-n-max', '3', '--spec-draft-model', $draft)
 } elseif ($Model -eq 'Inkling') {
     $alias = 'inkling-2-mini'
-    $modelFile = Join-Path $PSScriptRoot 'models\Inkling-2-Mini-NVFP4.gguf'
-    $draft = Join-Path $PSScriptRoot 'models\dspark-Inkling-2-Mini-Q8_0.gguf'
-    foreach ($file in @($modelFile, $draft)) {
-        if (!(Test-Path -LiteralPath $file)) { throw "Missing Inkling 2 Mini model file: $file" }
-    }
+    $modelFile = Find-ModelFile 'Inkling-2-Mini-NVFP4.gguf' 'Inkling' 'Inkling 2 Mini'
+    $draft = Find-ModelFile 'dspark-Inkling-2-Mini-Q8_0.gguf' 'Inkling' 'Inkling 2 Mini'
     $extra = @('--temp', '1.0', '--top-p', '1.0', '--top-k', '0', '--min-p', '0',
         '--spec-type', 'draft-dspark', '--spec-draft-n-max', '3', '--spec-draft-ngl', '999', '--spec-draft-model', $draft)
+} elseif ($Model -eq 'Qwen4') {
+    $alias = 'qwen4-35b-a3b'
+    $modelFile = Find-ModelFile 'Qwen4-35B-A3B-Q8_0-00001-of-00002.gguf' 'Qwen4' 'Qwen4-35B-A3B'
+    $engram = Find-ModelFile 'Qwen4-35B-A3B-Q8_0-00002-of-00002.gguf' 'Qwen4' 'Qwen4-35B-A3B'
+    if ((Split-Path $engram) -ne (Split-Path $modelFile)) { throw "Keep both Qwen4 Q8_0 shards in one folder: $modelFile and $engram" }
+    # Shard 2 holds only the 20B-entry n-gram (Engram/PLE) table. Keep it on the CPU side and read
+    # rows from disk on demand, so it uses neither GPU memory nor resident RAM. MTP is built into shard 1.
+    # Sampling follows the Qwen4 model card for thinking mode, which is the default.
+    $extra = @('--batch-size', '2048', '--ubatch-size', '512',
+        '--override-tensor', 'per_layer_token_embd=CPU', '--lazy-mode', 'on',
+        '--temp', '1.0', '--top-p', '0.95', '--top-k', '20', '--min-p', '0',
+        '--presence-penalty', '0', '--repeat-penalty', '1.0',
+        '--spec-type', 'draft-mtp', '--spec-draft-n-max', '3')
 } else {
     $alias = 'qwen3-coder-next'
-    $modelFile = Join-Path $PSScriptRoot 'models\Qwen3-Coder-Next-Q4_K_M.gguf'
-    if (!(Test-Path $modelFile)) { throw "Missing Coder Next model file: $modelFile" }
+    $modelFile = Find-ModelFile 'Qwen3-Coder-Next-Q4_K_M.gguf' 'Coder' 'Coder Next'
     $extra = @('--spec-type', 'ngram-mod')
 }
 
