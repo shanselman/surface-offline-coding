@@ -7,6 +7,7 @@ param(
 
 $ErrorActionPreference = 'Stop'
 . "$PSScriptRoot\ModelStorage.ps1"
+if ($Model -eq 'Qwen4' -and -not $PSBoundParameters.ContainsKey('ContextK')) { $ContextK = 128 }
 # Qwen4 is trained for 1M tokens and keeps KV only on 10 of 40 layers, so 512K fits the 80 GiB allocation.
 $allowed = if ($Model -eq 'Qwen4') { @('32', '64', '128', '256', '512') } else { @('32', '64', '128', '256') }
 if ("$ContextK" -notin $allowed) { throw "$Model supports up to $($allowed[-1])K context." }

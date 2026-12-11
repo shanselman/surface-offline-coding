@@ -20,7 +20,7 @@ Setup pins llama.cpp b13146 (needed for Qwen4) and its CUDA 13.5 ARM64 runtime, 
 
 ## Use
 
-1. Double-click **Start Coder Next.cmd**, **Start Flash Next.cmd**, **Start Inkling Mini.cmd** or **Start Qwen4.cmd**. Press Enter for **64K**, or type **32**, **128** or **256** (262,144 tokens). Qwen4 also offers **512** (524,288 tokens). Keep the server window open. Each launcher switches the model or context in this checkout. If the original installation is running already, stop its server first to free GPU memory.
+1. Double-click **Start Coder Next.cmd**, **Start Flash Next.cmd**, **Start Inkling Mini.cmd** or **Start Qwen4.cmd**. Press Enter for **64K** (**128K** for Qwen4), or type **32**, **64**, **128** or **256** (262,144 tokens). Qwen4 also offers **512** (524,288 tokens). Keep the server window open. Each launcher switches the model or context in this checkout. If the original installation is running already, stop its server first to free GPU memory.
 2. After the model has loaded, open the chat URL printed by the launcher. The local fallback is [Llama Chat](http://127.0.0.1:9931/). Append `/v1` for the OpenAI-compatible API.
 3. Double-click **Start OpenCode.cmd** and choose a project folder. OpenCode reads the live model and context limit. Reopen it after switching models or contexts.
 4. Press Ctrl+C in the server window to stop it.
@@ -78,7 +78,7 @@ Qwen4 is trained for 1,048,576 tokens and keeps a KV cache on only 10 of its 40 
 | 512K | 52.8 GiB | Passphrase at 50% of a 206,508-token prompt | Found. 1,083 tokens/s prefill (191 s), 48 tokens/s output |
 | 512K | 52.8 GiB | Passphrase at 90% of a 471,249-token prompt | Found. 845 tokens/s prefill (557 s), 43 tokens/s output |
 
-GPU use includes about 1.4 GiB of idle desktop use. The server's committed memory reached about 61 GiB during the 471K probe. If Windows reports low virtual memory at 512K, close other apps or raise the page file. Start at 64K and step up as needed. Thinking is on by default; OpenCode's output limit for Qwen4 is 16,384 tokens, capped at half the context.
+GPU use includes about 1.4 GiB of idle desktop use. The server's committed memory reached about 61 GiB during the 471K probe. If Windows reports low virtual memory at 512K, close other apps or raise the page file. The Qwen4 launcher starts at 128K by default; step up as needed. Thinking is on by default; OpenCode's output limit for Qwen4 is 16,384 tokens, capped at half the context.
 
 ### Speed settings
 
