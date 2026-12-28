@@ -4,32 +4,43 @@ import re
 import subprocess
 import sys
 import time
+import urllib.error
 import urllib.request
 
 from benchmark_matrix import HTTP, ROOT, SHORT, URL, api, gpu, repository_prompt, save
 
 
-def stream(model, prompt, limit):
+def stream(model, prompt, limit, **options):
     request = urllib.request.Request(URL + "/v1/chat/completions", headers={
         "Content-Type": "application/json",
     }, data=json.dumps({
         "model": model, "messages": [{"role": "user", "content": prompt}],
         "temperature": 0, "max_tokens": limit, "stream": True,
         "stream_options": {"include_usage": True},
+        **options,
     }).encode())
     started = time.perf_counter()
     first = last = None
-    usage = finish = None
+    usage = finish = timings = None
+    done = False
     text = []
-    with HTTP.open(request, timeout=900) as response:
+    try:
+        response = HTTP.open(request, timeout=900)
+    except urllib.error.HTTPError as error:
+        raise RuntimeError(f"HTTP {error.code}: {error.read(4096).decode(errors='replace')}") from error
+    with response:
         for line in response:
             if not line.startswith(b"data:"):
                 continue
             data = line[5:].strip()
             if data == b"[DONE]":
+                done = True
                 break
             event = json.loads(data)
+            if "error" in event:
+                raise RuntimeError(f"Streaming error: {event['error']}")
             usage = event.get("usage") or usage
+            timings = event.get("timings") or timings
             for choice in event.get("choices", []):
                 finish = choice.get("finish_reason") or finish
                 delta = choice.get("delta", {})
@@ -44,7 +55,8 @@ def stream(model, prompt, limit):
     rate = (tokens - 1) / (last - first) if tokens > 1 and last and first and last > first else None
     return {"seconds": round(elapsed, 3), "ttft_seconds": round(first - started, 3) if first else None,
             "client_decode_tps": rate, "usage": usage, "content": "".join(text),
-            "finish_reason": finish, "gpu_mib_after": gpu()[0]}
+            "finish_reason": finish, "gpu_mib_after": gpu()[0],
+            "timings": timings, "stream_done": done}
 
 
 def main():

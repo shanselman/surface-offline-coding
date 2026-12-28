@@ -54,6 +54,12 @@ Remove-NetFirewallRule -Name ((& .\Get-InferenceEndpoint.ps1).RuleName)
 | Inkling 2 Mini NVFP4, 26.4B / 3.4B active (looped MoE), with DSpark draft | Long-context work with the most memory headroom | 48 output tokens/s writing, 56 editing. About 7 s to load. Coding patches not yet measured. |
 | Qwen4-35B-A3B Q8_0, 35B / 3B active plus a 20B n-gram table, with built-in MTP | The longest contexts, up to 512K | 72 output tokens/s on a short reply at 64K. 38 GiB GPU use, about 20 s to load. Passed 3 of 3 coding tasks (see below). |
 
+For coding, use Flash Next or Qwen4 when correctness matters; pick Qwen4 when you need more context. Use Coder Next for quick, easy-to-check edits. The three-task comparison is too small to rank Flash Next against Qwen4, and Inkling has no comparable patch results yet.
+
+### Faster Qwen4 with Basalt (opt-in)
+
+**Start Qwen4 Basalt.cmd** runs the same Qwen4 model on the native [Basalt](BASALT.md) engine, using a 32 GiB NVFP4 pack, at 128K context for this PC only. On this Surface it reached the first token about 5× sooner on 32K–112K prompts (6.3 s vs 32.8 s at 32K), generated about 130 tokens/s instead of about 55, and passed the same three coding tasks in 14–26 s instead of 77–208 s. Use **Start OpenCode Basalt.cmd** with it. It needs a one-time download and check, described in [BASALT.md](BASALT.md). The llama.cpp launchers remain the default and fallback; use them for LAN access or Qwen4's 512K context.
+
 ### 256K context
 
 All three launchers offer 256K (262,144 tokens) with one slot on the 80 GiB GPU allocation. Each model was loaded at 256K and given a single synthetic repository prompt of about 236K tokens with a buggy retry check and calibration ID planted halfway through:

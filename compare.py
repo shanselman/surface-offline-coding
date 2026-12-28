@@ -122,7 +122,8 @@ def main():
     env = dict(os.environ, OPENCODE_CONFIG=str(config_path), OPENCODE_DISABLE_MODELS_FETCH="1",
                OPENCODE_DISABLE_AUTOUPDATE="1", OPENCODE_DISABLE_LSP_DOWNLOAD="1")
     for name, files, prompt, tests in TASKS:
-        with tempfile.TemporaryDirectory(prefix=f"{name}-", dir=output) as directory:
+        # Outside the checkout, so OpenCode doesn't merge the repo's opencode.json (port 9931) over this config.
+        with tempfile.TemporaryDirectory(prefix=f"{name}-") as directory:
             project = Path(directory)
             for file, contents in files.items():
                 (project / file).write_text(contents, encoding="utf-8")
