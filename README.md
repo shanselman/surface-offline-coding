@@ -56,9 +56,14 @@ Remove-NetFirewallRule -Name ((& .\Get-InferenceEndpoint.ps1).RuleName)
 
 For coding, use Flash Next or Qwen4 when correctness matters; pick Qwen4 when you need more context. Use Coder Next for quick, easy-to-check edits. The three-task comparison is too small to rank Flash Next against Qwen4, and Inkling has no comparable patch results yet.
 
-### Faster Qwen4 with Basalt (opt-in)
+### Faster Qwen4 and Flash Next with Basalt (opt-in)
 
-**Start Qwen4 Basalt.cmd** runs the same Qwen4 model on the native [Basalt](BASALT.md) engine, using a 32 GiB NVFP4 pack, at 128K context for this PC only. On this Surface it reached the first token about 5× sooner on 32K–112K prompts (6.3 s vs 32.8 s at 32K), generated about 130 tokens/s instead of about 55, and passed the same three coding tasks in 14–26 s instead of 77–208 s. Use **Start OpenCode Basalt.cmd** with it. It needs a one-time download and check, described in [BASALT.md](BASALT.md). The llama.cpp launchers remain the default and fallback; use them for LAN access or Qwen4's 512K context.
+**Start Qwen4 Basalt.cmd** and **Start Flash Next Basalt.cmd** run the same models on the native [Basalt](BASALT.md) engine at 128K context, for this PC only. Measured on this Surface with the same prompts and coding tasks:
+
+- **Qwen4:** first token about 5× sooner on 32K–112K prompts (6.3 s vs 32.8 s at 32K), about 130 tokens/s instead of about 55, and 3/3 coding tasks in 14–26 s instead of 77–208 s.
+- **Flash Next** (a smaller 3-bit pack, so it fits the 80 GiB GPU allocation): first token about 3.4× sooner (16.2 s vs 54.6 s at 32K), about 68 tokens/s instead of about 38, and 3/3 coding tasks within the time limit where llama.cpp managed 1/3.
+
+Use **Start OpenCode Basalt.cmd** with either one. Each needs a one-time download and check, described in [BASALT.md](BASALT.md). The llama.cpp launchers remain the default and fallback; use them for LAN access or contexts above 128K.
 
 ### 256K context
 

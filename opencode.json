@@ -57,6 +57,14 @@
             "context": 131072,
             "output": 16384
           }
+        },
+        "flash-basalt": {
+          "name": "Qwen3.8 Flash Next (Basalt IQ3_XXS)",
+          "tool_call": true,
+          "limit": {
+            "context": 131072,
+            "output": 4096
+          }
         }
       }
     }

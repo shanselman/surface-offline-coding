@@ -1,4 +1,4 @@
-"""Probe one Qwen4 request against either trial server on loopback port 9932."""
+"""Probe one cold request against the single model on the loopback trial port 9932."""
 import argparse
 import json
 import re
@@ -19,7 +19,7 @@ def score_planted_fact(content):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("model", choices=["qwen4-35b-a3b", "qwen4-basalt"])
+    parser.add_argument("model", help="the alias the server reports, e.g. qwen4-basalt")
     parser.add_argument("workload", choices=["smoke", "chat", "code"])
     parser.add_argument("--lines", type=int, help="filler lines, identical for both servers")
     args = parser.parse_args()

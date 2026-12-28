@@ -48,6 +48,6 @@ In the benchmarking repo, run `python .\benchmark_tensorfold.py` after the Flash
 
 ## Reporting
 
-For the Basalt versus llama.cpp Qwen4 comparison, see [Surface results](BASALT.md#surface-results).
+For the Basalt versus llama.cpp comparisons, see [Qwen4 results](BASALT.md#qwen4-results) and [Flash Next results](BASALT.md#flash-next-results).
 
 Raw results appear under the ignored `comparison/` directory. Keep raw logs private because file locations may appear in tool traces. A shareable result should state Windows build, architecture, driver, runtime versions, loaded context, GPU allocation, and model revision. Report samples, failure modes, and whether a rate is server-reported or measured at the client. Keep synthetic fixture accuracy separate from claims about real repositories.
