@@ -60,7 +60,7 @@ Measured 2026-12-28 on Windows ARM64 build 28000, driver 621.47, 80 GiB GPU allo
 - **llama.cpp:** b13146 ARM64 CUDA, Qwen4 Q8_0 (both shards from [models.json](models.json), hashes verified), built-in MTP with 3 draft tokens, the Qwen4 launcher's settings.
 - **Basalt:** v0.11.0 Windows ARM64, NVFP4 pack, INT8 KV cache, 1 slot.
 
-Both used the same synthetic prompts. Each sample started a fresh server, and every sample reported 0 cached prompt tokens. Thinking was on with high effort and the model card's sampling (temperature 1.0, top-p 0.95, top-k 20).
+Both used the same synthetic prompts, and every sample reported 0 cached prompt tokens. The gate samples each started a fresh server. The first five llama.cpp 32K samples (the A/A noise-floor run) shared one server with prompt caching off, and the first Basalt 32K sample ran on its own server before the gate script existed. Thinking was on with high effort and the model card's sampling (temperature 1.0, top-p 0.95, top-k 20).
 
 | Cold retry-bug probe | llama.cpp | Basalt |
 | --- | ---: | ---: |
