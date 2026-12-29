@@ -138,7 +138,7 @@ def main():
     print(f"{'Found the hidden bug':28}{'yes' if row['planted_fact_passed'] else 'no':>12}")
     if not row["planted_fact_passed"]:
         print(f"  Expected: < RTX-417592   It answered: {' '.join(result['content'].split())[:200]}")
-    print(f"* {usage['prompt_tokens']:,}-token prompt here; published numbers are medians from a 128 GB Surface with 80 GB for the GPU.")
+    print(f"* {usage['prompt_tokens']:,}-token prompt here; published numbers are from a 128 GB Surface with 80 GB for the GPU.")
     print("Saved to comparison\\results.jsonl")
 
 

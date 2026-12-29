@@ -3,7 +3,7 @@
 #   pwsh -File .\Test-Acceptance.ps1 -Gate 1,2,4
 param(
     [string]$Gate = '1,2,3,4,5,6,7,8',
-    [string]$Work = "$env:LOCALAPPDATA\Temp\localcoding-acceptance",
+    [string]$Work = "$env:LOCALAPPDATA\Temp\localcoding acceptance",
     [string]$Models = "$env:USERPROFILE\LocalModels\localcoding",
     [string]$Choice = 'basalt-qwen4,basalt-qwen4-small,basalt-flash,llama-qwen4,llama-flash',
     [string]$Agent = 'OpenCode,Copilot',

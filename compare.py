@@ -134,8 +134,11 @@ def main():
             test = project / "verify.mjs"
             test.write_text("import assert from 'node:assert/strict';\n" + tests, encoding="utf-8")
             # OpenCode contains the Bun JavaScript runtime, so this needs no Node.js.
-            result = subprocess.run([str(ROOT / "opencode" / "opencode.exe"), "run", str(test)], cwd=project,
-                                    env=dict(os.environ, BUN_BE_BUN="1"), capture_output=True, text=True, timeout=30)
+            check = [str(ROOT / "opencode" / "opencode.exe"), "run", str(test)]
+            try:
+                result = subprocess.run(check, cwd=project, env=dict(os.environ, BUN_BE_BUN="1"), capture_output=True, text=True, timeout=30)
+            except subprocess.TimeoutExpired:
+                result = subprocess.CompletedProcess(check, 1, "", "The edited code did not finish within 30 seconds.")
             record = dict(prompts=PROMPTS, model=args.model, agent=args.agent, task=name, passed=code == 0 and result.returncode == 0,
                           seconds=round(elapsed, 1), agent_exit=code, test_exit=result.returncode, test_error=result.stderr[-2000:])
             with (ROOT / "comparison" / "coding.jsonl").open("a", encoding="utf-8") as out:

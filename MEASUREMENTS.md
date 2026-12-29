@@ -40,6 +40,8 @@ One new prompt of about 112,000 tokens with a bug and a calibration ID halfway t
 | Qwen4 on llama.cpp | 96.6 to 105.9 s | 46 to 54 | 42.7 GB | 2 of 2 |
 | Flash Next on llama.cpp | 221.7 s | 33 | 71.6 GB | 1 of 1 |
 
+"After" is once the reply ended. Memory peaks while the prompt is read: 26.8 GB for Qwen4 on Basalt, which is the figure the menu uses. About 3 GB of every figure here is Windows itself.
+
 The one miss answered `` `attempt < max` RTX-417592 ``: the right fix, in the wrong format. The 32K version of this probe also missed once, in one of three runs of Qwen4 on Basalt; that answer was not kept.
 
 ### Qwen4 (small) and smaller Surfaces

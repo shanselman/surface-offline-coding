@@ -85,7 +85,7 @@ Choose **B** in the menu. The short benchmark takes a minute or two and shows yo
 
 ## Commands
 
-Everything in the menu is also a command:
+Everything in the menu is also a command. Open PowerShell in the `localcoding` folder (in File Explorer, right-click the folder and choose **Open in Terminal**):
 
 ```powershell
 .\LocalCoding.cmd list                                  # the table and the ids below
@@ -99,24 +99,24 @@ Everything in the menu is also a command:
 ```
 
 - **Models** go to `LocalModels\localcoding` in your user folder. To use another drive, add `-ModelDirectory E:\Models` once. Files you already have there are checked and reused, and an interrupted download continues where it stopped.
-- **Everything else**, including Python, stays in this folder. The one exception is the Microsoft Visual C++ runtime, which Windows asks permission to install if your PC lacks it. PATH, the page file, the firewall and the GPU's memory share are not changed.
+- **Engines, agents and Python** go in this folder. OpenCode and Basalt also keep small files of their own in `.config\opencode`, `.local` and `.cache\basalt` in your user folder. If your PC lacks the Microsoft Visual C++ runtime, Windows asks permission to install it. PATH, the page file, the firewall and the GPU's memory share are not changed.
 - **Update** by running the first command again, or `git pull` in a clone.
-- **Remove** by deleting this folder and the model folder.
+- **Remove** by deleting this folder and the model folder. The agents' chat history is in `copilot-home` here and in `.local\share\opencode` in your user folder.
 
 ## Use it from other devices at home
 
-This works with llama.cpp only. Start `llama-qwen4` or `llama-flash` once to install it, connect to your home network, and run this from an administrator PowerShell with your adapter's name:
+This works with llama.cpp only. Start `llama-qwen4` or `llama-flash` once to install it, connect to your home network, and run this from an administrator PowerShell in the `localcoding` folder, with your adapter's name:
 
 ```powershell
-.\Enable-LanFirewall.ps1 -InterfaceAlias 'Wi-Fi'
+powershell -ExecutionPolicy Bypass -File .\Enable-LanFirewall.ps1 -InterfaceAlias 'Wi-Fi'
 ```
 
 If Windows marks your home network Public, add `-TrustProfileName <exact network name>` to mark it Private first. The rule allows port 9931 from that network only, and is saved in `lan-network.json`. The next start prints the address to use from other devices. The connection is plain HTTP with no password, so don't forward the port on your router. Without the rule, llama.cpp answers this PC only.
 
-`Start Qwen4.cmd` starts Qwen4 on llama.cpp directly and asks for a context size, for a machine that serves the house. To remove the rule:
+`Start Qwen4.cmd` starts Qwen4 on llama.cpp directly and asks for a context size, for a machine that serves the house. To remove the rule, from the same kind of window:
 
 ```powershell
-Remove-NetFirewallRule -Name ((& .\Get-InferenceEndpoint.ps1).RuleName)
+powershell -ExecutionPolicy Bypass -Command "Remove-NetFirewallRule -Name (& .\Get-InferenceEndpoint.ps1).RuleName"
 ```
 
 ## What's not here
