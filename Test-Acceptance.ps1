@@ -1,9 +1,10 @@
 # Maintainer check: drives LocalCoding.cmd the way a new user would and prints PASS / FAIL / NOT TESTED per gate.
 # Gates 5, 6, 7 and 8 load models. Stop any other GPU model first; this script never stops one it did not start.
 #   pwsh -File .\Test-Acceptance.ps1 -Gate 1,2,4
+# The work folder has a space on purpose, and is outside %TEMP% because Windows can clean that during a long run.
 param(
     [string]$Gate = '1,2,3,4,5,6,7,8',
-    [string]$Work = "$env:LOCALAPPDATA\Temp\localcoding acceptance",
+    [string]$Work = "$env:LOCALAPPDATA\localcoding acceptance",
     [string]$Models = "$env:USERPROFILE\LocalModels\localcoding",
     [string]$Choice = 'basalt-qwen4,basalt-qwen4-small,basalt-flash,llama-qwen4,llama-flash',
     [string]$Agent = 'OpenCode,Copilot',
@@ -12,7 +13,7 @@ param(
     [switch]$Fresh
 )
 $ErrorActionPreference = 'Stop'
-$gates = [int[]]($Gate -split ',')
+$gates = [int[]]($Gate -split '[, ]+')
 $evidence = Join-Path $PSScriptRoot 'comparison\acceptance'
 $resultsFile = Join-Path $evidence 'results.json'
 New-Item -ItemType Directory -Force $evidence, $Work | Out-Null
