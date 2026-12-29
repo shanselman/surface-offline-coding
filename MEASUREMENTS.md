@@ -64,6 +64,30 @@ The Qwen4 on Basalt miss answered `` `attempt < max` RTX-417592 ``. The ID is ri
 
 The small model's 26.9 GB is with plenty of memory free, when Basalt uses more. Its 18 GB figure for 128K is with Basalt held to a small budget, which was not repeated at 256K.
 
+### Qwen4 at 8 bits: not added
+
+Measured 2026-12-29 on the same PC and versions, but with 64 GB given to the GPU instead of 80. It compares the 4-bit Qwen4 in the menu with the 8-bit pack from the same author ([jesdga](https://huggingface.co/jesdga/Qwen4-35B-A3B-Basalt), `Qwen4-35B-A3B-MXFP8.basalt`, a 57.6 GB download), both on Basalt at 128K. The rule was set before the test: 8-bit had to pass at least 3 more of 30 coding runs, find the hidden bug at 112K as often, write at least 80 tokens/s, and never hit the memory safety limit. It passed no more coding runs, so 4-bit stays.
+
+| | 4-bit | 8-bit |
+| --- | ---: | ---: |
+| Coding runs passed | 28 of 30 | 28 of 30 |
+| nested-ranges (OpenCode, Copilot) | 5/5, 5/5 | 5/5, 5/5 |
+| async-cache (OpenCode, Copilot) | 5/5, 4/5 | 5/5, 5/5 |
+| inventory-ledger (OpenCode, Copilot) | 4/5, 5/5 | 4/5, 4/5 |
+| Median time per task | 23.1 s | 32.5 s |
+| First word at 32K, median (range) | 5.1 s (5.1 to 5.1) | 7.1 s (7.1 to 7.4) |
+| Tokens/s at 32K, median (range) | 147 (144 to 166) | 112 (96 to 120) |
+| First word at 112K, median (range) | 19.5 s (19.4 to 20.0) | 25.5 s (25.4 to 28.3) |
+| Tokens/s at 112K, median (range) | 148 (148 to 149) | 93 (89 to 95) |
+| Hidden bug found at 112K | 3 of 3 | 3 of 3 |
+| Peak GPU memory | 25.7 GB | 42.4 GB |
+| Lowest free Windows memory | 30.1 GB | 19.9 GB |
+| Lowest free commit | 66.3 GB | 39.9 GB |
+
+Each speed figure is from three runs on a fresh server with nothing cached. The versions took turns, and the PC was plugged in throughout. No task hit the 240 s limit.
+
+All three inventory-ledger failures, one at 4 bits and two at 8, accepted a SKU made only of spaces, although the task says to reject blank ones. The async-cache failure used a variable before it was set when a load failed immediately, so the caller got the wrong error. Thirty runs of three small tasks can miss a small difference in quality, so this shows no measured gain, not that the two are equal.
+
 ### Qwen4 (small) and smaller Surfaces
 
 This is a community pack ([florian862-art](https://huggingface.co/florian862-art/Qwen4-35B-A3B-STQ-Basalt)) with the experts at 2.75 bits instead of 4. Basalt's own [precision tests](https://github.com/jesdga95/basalt/blob/v0.11.0/docs/precision/qwen4-35b-a3b.md) put its most likely next word in agreement with the original model 91% of the time.
