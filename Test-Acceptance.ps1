@@ -9,7 +9,7 @@ param(
     [string]$Choice = 'basalt-qwen4,basalt-qwen4-small,basalt-flash,llama-qwen4,llama-flash',
     [string]$Agent = 'OpenCode,Copilot',
     [string]$Tasks = 'nested-ranges,nested-ranges,async-cache,inventory-ledger',
-    [string]$Part = 'abcd',
+    [string]$Only = '.',  # a pattern for check names, such as '^5[ab]'
     [switch]$Fresh
 )
 $ErrorActionPreference = 'Stop'
@@ -31,7 +31,7 @@ function Save-Check([string]$Name, [string]$Status, [string]$Detail, [string]$Ev
     Write-Host ('{0,-10} {1}: {2}' -f $Status, $Name, $Detail)
 }
 function Check([string]$Name, [scriptblock]$Test) {
-    if ($Name -match '^5(\w)' -and !$Part.Contains($Matches[1])) { return }
+    if ($Name -notmatch $Only) { return }
     $log = Join-Path $evidence (($Name -replace '[^\w.-]+', '_') + '.log')
     try { $detail = & $Test $log; Save-Check $Name 'PASS' "$($detail | Select-Object -Last 1)" $log }
     catch { Save-Check $Name 'FAIL' $_.Exception.Message $log }
@@ -160,7 +160,10 @@ if (3 -in $gates) {
         $run = Invoke-Clean 'LocalCoding.cmd install basalt-qwen4' $log -InputText 'n'
         Assert ($run.Text -match '32\.0 GB' -and $run.Text -match 'free' -and $run.Text -match 'apache-2\.0') 'size, free space or license not shown'
         Assert (!(Test-Path $final)) 'downloaded without consent'
-        'shows size, free disk and license; answering n downloads nothing'
+        Remove-Item (Join-Path $clone 'cuda') -Recurse -Force -ErrorAction SilentlyContinue
+        $silent = Invoke-Clean 'LocalCoding.cmd install basalt-qwen4' $log -TimeoutSec 60
+        Assert ($silent.Text -match 'Nothing was downloaded' -and !(Test-Path (Join-Path $clone 'cuda'))) 'no answer was treated as consent'
+        'shows size, free disk and license; answering n, or nothing at all, downloads nothing'
     }
     Check '3 interrupted download resumes' {
         param($log)

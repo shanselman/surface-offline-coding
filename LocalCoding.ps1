@@ -44,6 +44,9 @@ $basaltHome = Join-Path $root 'basalt\basalt-v0.11.0-windows-arm64'
 $catalog = Get-Content -LiteralPath (Join-Path $root 'catalog.json') -Raw | ConvertFrom-Json
 $ports = @{ 'llama.cpp' = 9931; 'Basalt' = 9932 }
 
+# Always a string: with no input, Read-Host returns nothing, and 'nothing -notmatch y' would count as a yes.
+function Read-Answer([string]$Question) { return "$(Read-Host $Question)".Trim() }
+
 # ---- Settings and model files. Models live outside this folder so the checkout can sit on a small drive.
 
 function Get-Storage {
@@ -266,7 +269,7 @@ function Install-Choice($Entry, $PC, [bool]$Everything = $true) {
         if ($needModels + 2 -gt $PC.FreeGB) { throw ('This needs {0:N0} GB but only {1:N0} GB is free. Free some space, or choose another drive with -ModelDirectory D:\Models.' -f ($needModels + 2), $PC.FreeGB) }
         if ($needTools -gt $toolsFree) { throw ('The tools need {0:N0} GB but only {1:N0} GB is free on {2}' -f $needTools, $toolsFree, $root.Substring(0, 2)) }
         if ($size.GB -gt $PC.GpuGB) { Write-Host "WARNING: this model needs $($size.GB) GB of GPU memory and this PC gives the GPU $($PC.GpuGB) GB, so it will probably not start." }
-        if (!$Yes -and (Read-Host 'Download now? [y/N]') -notmatch '^y') { Write-Host 'Nothing was downloaded.'; return $false }
+        if (!$Yes -and (Read-Answer 'Download now? [y/N]') -notmatch '^y') { Write-Host 'Nothing was downloaded.'; return $false }
         foreach ($runtime in $runtimes) { Install-Runtime $runtime }
         if ($vcMissing) { Install-VCRuntime }
     }
@@ -340,7 +343,7 @@ function Resolve-Context($Entry, $PC) {
     $allowed = @($Entry.gpuGB.PSObject.Properties.Name)
     if ($PickContext) {
         do {
-            $answer = (Read-Host "Context in K tokens ($($allowed -join ', ')). Press Enter for $context").Trim()
+            $answer = (Read-Answer "Context in K tokens ($($allowed -join ', ')). Press Enter for $context").Trim()
             if ($answer -and $answer -notin $allowed) { Write-Host "Choose one of: $($allowed -join ', ')." }
         } while ($answer -and $answer -notin $allowed)
         if ($answer) { $context = [int]$answer }
@@ -451,9 +454,9 @@ function Set-AgentEnvironment($Running) {
 }
 function Start-Agent($Running) {
     $name = $Agent
-    if (!$name) { $name = if ((Read-Host 'Which agent? [1] OpenCode  [2] GitHub Copilot CLI. Press Enter for 1') -eq '2') { 'Copilot' } else { 'OpenCode' } }
+    if (!$name) { $name = if ((Read-Answer 'Which agent? [1] OpenCode  [2] GitHub Copilot CLI. Press Enter for 1') -eq '2') { 'Copilot' } else { 'OpenCode' } }
     $folder = $Project
-    if (!$folder) { $folder = (Read-Host 'Project folder to work in (drag it here, then press Enter)').Trim('" ') }
+    if (!$folder) { $folder = (Read-Answer 'Project folder to work in (drag it here, then press Enter)').Trim('" ') }
     if (!$folder -or !(Test-Path -LiteralPath $folder -PathType Container)) { throw "Folder not found: $folder" }
     $program = $catalog.runtimes | Where-Object { $_.for -eq 'agent' -and $_.id -match $name }
     if (!(Test-Runtime $program)) { Install-Runtime $program }
@@ -485,7 +488,7 @@ function Start-Benchmark($Running) {
 }
 function Start-CodingTasks($Running, [string]$python) {
     Write-Host "`nThe coding tasks let the model edit small JavaScript files in a temporary folder, then RUN that JavaScript to test it."
-    if (!$Yes -and (Read-Host 'Run code written by the model on this PC? [y/N]') -notmatch '^y') { return }
+    if (!$Yes -and (Read-Answer 'Run code written by the model on this PC? [y/N]') -notmatch '^y') { return }
     Set-AgentEnvironment $Running
     $names = if ($Agent) { @($Agent) } else { 'OpenCode', 'Copilot' }
     foreach ($name in $names) {
@@ -508,7 +511,7 @@ function Get-Server([string]$Id) {
         $running = @(Get-Running)
         if ($running.Count -gt 1) {
             $running | ForEach-Object { $i = 0 } { $i++; Write-Host "  [$i] $($_.Entry.model) on $($_.Entry.engine)" }
-            $pick = "$(Read-Host 'More than one model is running. Which one?')"
+            $pick = Read-Answer 'More than one model is running. Which one?'
             if ($pick -notmatch "^[1-$($running.Count)]$") { throw 'Choose one of the numbers, or add the id to the command.' }
             return $running[[int]$pick - 1]
         }
@@ -527,7 +530,7 @@ function Show-Menu {
         Show-Table $pc $rows
         $running = Get-Running
         Write-Host "`n[1-$($rows.Count)] set up and start a model   $(if ($running) { '[C] code with it   ' })[B] benchmark   [S] stop the model   [Q] quit"
-        $answer = "$(Read-Host 'Your choice')".Trim()
+        $answer = Read-Answer 'Your choice'
         if ($answer -eq 'q' -or (!$answer -and [Console]::IsInputRedirected)) { return }
         try {
             if ($answer -match '^\d+$' -and [int]$answer -ge 1 -and [int]$answer -le $rows.Count) {
@@ -536,14 +539,14 @@ function Show-Menu {
                 if (Install-Choice $entry $pc) {
                     $server = Start-EngineWindow $entry $pc
                     Test-ToolCall $server
-                    if ((Read-Host 'Start coding now? [Y/n]') -notmatch '^n') { Start-Agent $server }
+                    if ((Read-Answer 'Start coding now? [Y/n]') -notmatch '^n') { Start-Agent $server }
                 }
             }
             elseif ($answer -eq 'c') { Start-Agent (Get-Server '') }
             elseif ($answer -eq 'b') {
                 $server = Get-Server ''
                 Start-Benchmark $server
-                if ((Read-Host 'Also run the 3 coding tasks with both agents? This can take 20 minutes. [y/N]') -match '^y') { Start-CodingTasks $server (Get-Python) }
+                if ((Read-Answer 'Also run the 3 coding tasks with both agents? This can take 20 minutes. [y/N]') -match '^y') { Start-CodingTasks $server (Get-Python) }
             }
             elseif ($answer -eq 's') { if (!(Stop-Engine)) { Write-Host 'No model from this folder is running.' } }
         } catch { Write-Host "`n$($_.Exception.Message)" -ForegroundColor Yellow }
