@@ -69,6 +69,7 @@ For OpenCode, save this as `opencode.json` in your project:
 {
   "$schema": "https://opencode.ai/config.json",
   "model": "surface/qwen4-basalt",
+  "permission": { "bash": "ask" },
   "provider": {
     "surface": {
       "npm": "@ai-sdk/openai-compatible",
@@ -98,8 +99,8 @@ Everything in the menu is also a command. Open PowerShell in the `localcoding` f
 .\LocalCoding.cmd stop
 ```
 
-- **Models** go to `LocalModels\localcoding` in your user folder. To use another drive, add `-ModelDirectory E:\Models` once. Files you already have there are checked and reused, and an interrupted download continues where it stopped.
-- **Engines, agents and Python** go in this folder. OpenCode and Basalt also keep small files of their own in `.config\opencode`, `.local` and `.cache\basalt` in your user folder. If your PC lacks the Microsoft Visual C++ runtime, Windows asks permission to install it. PATH, the page file, the firewall and the GPU's memory share are not changed.
+- **Models** go to `LocalModels\localcoding` in your user folder. To use another drive, add `-ModelDirectory E:\Models` once. Setup checks files you already have there against their SHA-256 and reuses them. An interrupted download continues where it stopped.
+- **Engines, agents and Python** go in this folder. OpenCode and Basalt also keep files in your user folder: `.config\opencode`, `.cache\opencode`, `.local`, `.cache\basalt` and `AppData\Local\npm-cache`. OpenCode downloads about 140 MB of these the first time it runs. If your PC lacks the Microsoft Visual C++ runtime, Windows asks permission to install it. PATH, the page file, the firewall and the GPU's memory share are not changed.
 - **Update** by running the first command again, or `git pull` in a clone.
 - **Remove** by deleting this folder and the model folder. The agents' chat history is in `copilot-home` here and in `.local\share\opencode` in your user folder.
 

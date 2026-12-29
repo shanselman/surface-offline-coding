@@ -4,7 +4,7 @@
 param(
     [Parameter(Position = 0)][ValidateSet('menu', 'list', 'install', 'start', 'check', 'code', 'benchmark', 'stop')][string]$Action = 'menu',
     [Parameter(Position = 1)][string]$Choice,
-    [ValidateSet(0, 32, 64, 128, 256, 512)][int]$ContextK = 0,
+    [int]$ContextK = 0,
     [ValidateSet('', 'OpenCode', 'Copilot')][string]$Agent,
     [string]$Project,
     [string]$Prompt,

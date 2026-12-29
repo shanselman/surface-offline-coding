@@ -16,7 +16,7 @@ Measured 2026-12-28 on Windows ARM64 build 28000, driver 621.47, with `LocalCodi
 
 Time per passing or failing task was 14 to 51 s for Qwen4 on Basalt, 20 to 223 s for the small version, 31 to 146 s for Flash Next on Basalt, 25 to 187 s for Qwen4 on llama.cpp and 52 to 240 s for Flash Next on llama.cpp. The README's coding score adds up each row.
 
-**The nested-ranges wording changed.** The task used to say only "Merge overlapping or touching inclusive ranges". Seven of 30 runs with that wording failed, and all seven failed the last assertion only: they had merged `[1,8]` with `[9,9]`, which is a fair reading for whole numbers. The prompt now adds "Ranges touch only when they share an endpoint, so [1,8] and [9,9] stay separate." The assertions did not change. All 20 runs with the new wording passed, and only those are in the table above. With the old wording:
+**The nested-ranges wording changed.** The task used to say only "Merge overlapping or touching inclusive ranges". Seven of 30 runs with that wording failed, and all seven failed the last assertion only: they had merged `[1,8]` with `[9,9]`, which is a fair reading for whole numbers. The prompt now adds "Ranges touch only when they share an endpoint, so [1,8] and [9,9] stay separate." The assertions did not change. All 20 runs with the new wording passed, and only those are in the table above. After later fixes to the scripts, all 20 were run again and passed again; the table and the README's score don't count those. With the old wording:
 
 | nested-ranges, old wording | OpenCode | Copilot |
 | --- | --- | --- |
