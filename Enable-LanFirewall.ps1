@@ -1,6 +1,8 @@
 param(
     [Parameter(Mandatory)][string]$InterfaceAlias,
-    [string]$TrustProfileName
+    [string]$TrustProfileName,
+    # Also give the network Basalt's page, which has no password and can show recent chats and change settings.
+    [switch]$OpenBasaltPage
 )
 $ErrorActionPreference = 'Stop'
 if ($TrustProfileName) {
@@ -29,4 +31,6 @@ foreach ($binding in $bindings) {
     New-NetFirewallRule @parameters | Out-Null
     "Enabled TCP $($binding.Port) for $($binding.Program) on interfaces connected to $($binding.Subnet) with the Private profile."
 }
-@{Subnet=$bindings[0].Subnet} | ConvertTo-Json | Set-Content (Join-Path $PSScriptRoot 'lan-network.json')
+$settings = @{Subnet=$bindings[0].Subnet}
+if ($OpenBasaltPage) { $settings.BasaltPage = $true }
+$settings | ConvertTo-Json | Set-Content (Join-Path $PSScriptRoot 'lan-network.json')

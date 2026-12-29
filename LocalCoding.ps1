@@ -381,15 +381,20 @@ function Start-Engine($Entry, $PC) {
     $env:PATH = "$root\cuda;$env:PATH"
     $endpoint = & "$root\Get-InferenceEndpoint.ps1" -Engine $Entry.engine
     $shared = $endpoint.BindAddress -ne '127.0.0.1'
-    $page = if ($shared -and $Entry.engine -eq 'Basalt') { $basaltPagePort } else { $port }
+    $split = $shared -and $Entry.engine -eq 'Basalt' -and !$endpoint.OpenPage
+    $page = if ($split) { $basaltPagePort } else { $port }
     $lines = @("Loading $($Entry.model) with $($context)K context. This takes up to a minute.", "Chat in a browser: http://127.0.0.1:$page/")
     if (!$shared) { $lines += 'Only this PC can use it. For your home network, see the README.' }
     if ($Entry.engine -eq 'Basalt') {
         Assert-Arm64 "$basaltHome\bin\basalt.exe"
-        # Basalt's page can read its logs, change its settings and unload the model without a password, so the network gets the model API only.
+        # Basalt's page can read its logs, change its settings and unload the model without a password, so the network gets the model API only,
+        # unless the owner chose otherwise with Enable-LanFirewall.ps1 -OpenBasaltPage.
         $access = @('--host', $endpoint.BindAddress)
-        if ($shared) { $access += '--web-host', '127.0.0.1', '--web-port', "$basaltPagePort" }
-        $lines += $endpoint.Addresses | ForEach-Object { "Model API from your network: http://${_}:$port/v1" }
+        if ($split) { $access += '--web-host', '127.0.0.1', '--web-port', "$basaltPagePort" }
+        if ($endpoint.OpenPage) {
+            $lines += $endpoint.Addresses | ForEach-Object { "Chat from your network: http://${_}:$port/" }
+            $lines += 'WARNING: anyone on this network can read recent chats and change settings. There is no password.'
+        } else { $lines += $endpoint.Addresses | ForEach-Object { "Model API from your network: http://${_}:$port/v1" } }
         $lines + 'Keep this window open. Press Ctrl+C to stop the model.' | Write-Host
         $env:PYTHONUNBUFFERED = '1'
         $ErrorActionPreference = 'Continue'  # it logs to stderr, which Windows PowerShell would treat as failure

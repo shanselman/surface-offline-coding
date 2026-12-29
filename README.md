@@ -133,10 +133,10 @@ If Windows marks your home network Public, add `-TrustProfileName <exact network
 
 | Engine | Port | What other devices get |
 | --- | ---: | --- |
-| Basalt | 9932 | The model API, for agents and apps. No chat page. |
+| Basalt | 9932 | The model API, for agents and apps. No chat page unless you open it, below. |
 | llama.cpp | 9931 | The model API and its chat page. |
 
-Basalt's own page can show recent prompts and replies, change settings and unload the model, so while the network can use the model, that page moves to `http://127.0.0.1:9933/`, on this PC only.
+Basalt's own page can show recent prompts and replies, change settings and unload the model, so while the network can use the model, that page moves to `http://127.0.0.1:9933/`, on this PC only. To give everyone on the network that page too, run the command again with `-OpenBasaltPage` added, then restart the model. Anyone there can then read recent chats and change settings, with no password. Run it without `-OpenBasaltPage` to turn that off.
 
 The command adds one firewall rule for each engine you have set up. Each allows only that engine's program and port, only from your network's own addresses, and only while Windows calls the network Private. Basalt's server is a Python program, so its rule names the copy of Python in this folder. If you add Basalt later, or updating this folder changes that Python, run the command again. Without a matching rule, the model answers this PC only.
 

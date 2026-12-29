@@ -38,7 +38,8 @@ if ($RegisterInterface) {
     return @{Address=$ip.IPAddress; Program=$program; Port=$port; RuleName=$ruleName; Subnet=($ip.IPAddress -replace '\.\d+$', '.0/24')}
 }
 if (!(Test-Path -LiteralPath $file)) { return $fallback }
-$subnet = (Get-Content -LiteralPath $file -Raw | ConvertFrom-Json).Subnet
+$network = Get-Content -LiteralPath $file -Raw | ConvertFrom-Json
+$subnet = $network.Subnet
 if ($subnet -notmatch '^\d{1,3}\.\d{1,3}\.\d{1,3}\.0/24$') { return $fallback }
 $profiles = @(Get-NetFirewallProfile -PolicyStore ActiveStore |
     Where-Object { $_.Name -in 'Domain','Private','Public' -and $_.Enabled -eq 'True' -and $_.DefaultInboundAction -eq 'Block' })
@@ -62,4 +63,5 @@ $lanAddresses = @(Get-NetIPAddress -AddressFamily IPv4 -ErrorAction SilentlyCont
     Where-Object { $_.InterfaceIndex -in $privateIndexes -and $_.AddressState -eq 'Preferred' -and
         $_.PrefixLength -eq 24 -and ($_.IPAddress -replace '\.\d+$', '.0/24') -eq $subnet } |
     Select-Object -ExpandProperty IPAddress -Unique)
-return @{Address='127.0.0.1'; BindAddress='0.0.0.0'; Addresses=$lanAddresses; Program=$program; RuleName=$ruleName; Subnet=$subnet}
+return @{Address='127.0.0.1'; BindAddress='0.0.0.0'; Addresses=$lanAddresses; Program=$program; RuleName=$ruleName; Subnet=$subnet
+    OpenPage=($Engine -eq 'Basalt' -and $network.BasaltPage -eq $true)}

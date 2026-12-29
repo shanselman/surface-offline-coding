@@ -418,7 +418,7 @@ $net = '10.20.30.0/24'
 function Get-NetConnectionProfile { [pscustomobject]@{ InterfaceIndex = 7; NetworkCategory = 'Private' } }
 function Get-NetIPAddress { [pscustomobject]@{ InterfaceIndex = 7; IPAddress = '10.20.30.40'; PrefixLength = 24; AddressState = 'Preferred' } }
 function Get-NetFirewallProfile { 'Domain', 'Private', 'Public' | ForEach-Object { [pscustomobject]@{ Name = $_; Enabled = $(if ($Case -eq 'firewall off' -and $_ -eq 'Private') { 'False' } else { 'True' }); DefaultInboundAction = 'Block' } } }
-function Get-NetFirewallRule { if ($Case -notin 'no rule', 'register') { [pscustomobject]@{ Enabled = 'True'; Profile = $(if ($Case -eq 'any profile') { 'Any' } else { 'Private' }); Action = 'Allow'; Direction = 'Inbound'; EdgeTraversalPolicy = 'Block' } } }
+function Get-NetFirewallRule { if ($Case -notin 'no rule', 'register', 'register open') { [pscustomobject]@{ Enabled = 'True'; Profile = $(if ($Case -eq 'any profile') { 'Any' } else { 'Private' }); Action = 'Allow'; Direction = 'Inbound'; EdgeTraversalPolicy = 'Block' } } }
 function Get-NetFirewallPortFilter { [pscustomobject]@{ LocalPort = $(if ($Case -eq 'other port') { '80' } else { $port }); Protocol = 'TCP' } }
 function Get-NetFirewallAddressFilter { [pscustomobject]@{ LocalAddress = @($net); RemoteAddress = @($(if ($Case -eq 'any address') { 'Any' } else { $net })) } }
 function Get-NetFirewallApplicationFilter { [pscustomobject]@{ Program = $(if ($Case -eq 'other program') { 'C:\other.exe' } else { $program }) } }
@@ -427,7 +427,8 @@ function Remove-NetFirewallRule { throw 'must not remove a rule' }
 function New-NetFirewallRule { param($Name, $DisplayName, $Direction, $Action, $Enabled, $Profile, $Protocol, $LocalPort, $LocalAddress, $RemoteAddress, $Program, $EdgeTraversalPolicy)
     Write-Host "RULE $LocalPort $Profile $LocalAddress $RemoteAddress $EdgeTraversalPolicy $Program" }
 if ($Case -eq 'register') { & "$Root\Enable-LanFirewall.ps1" -InterfaceAlias 'Test' }
-else { $end = & "$Root\Get-InferenceEndpoint.ps1" -Engine $Engine; "BIND $($end.BindAddress) $($end.Addresses -join ',')" }
+elseif ($Case -eq 'register open') { & "$Root\Enable-LanFirewall.ps1" -InterfaceAlias 'Test' -OpenBasaltPage }
+else { $end = & "$Root\Get-InferenceEndpoint.ps1" -Engine $Engine; "BIND $($end.BindAddress) $($end.Addresses -join ',') page=$([bool]$end.OpenPage)" }
 '@
     $simulator = Join-Path $Work 'simulate-network.ps1'; Set-Content $simulator $simulation
     $lanFile = Join-Path $clone 'lan-network.json'
@@ -460,10 +461,28 @@ else { $end = & "$Root\Get-InferenceEndpoint.ps1" -Engine $Engine; "BIND $($end.
         Assert ($rules[1] -match '^RULE 9932 Private 10\.20\.30\.0/24 10\.20\.30\.0/24 Block .*\\tools\\python\\cpython-3\.13\.\d+[^\\]*\\python\.exe$') $rules[1]
         'ports 9931 and 9932, Private profile, /24 only, each limited to its own program'
     }
+    Check '9 the open Basalt page is a separate choice' {
+        param($log)
+        $protections = 'no rule', 'firewall off', 'any profile', 'other port', 'any address', 'other program'
+        try {
+            $null = Invoke-Simulation 'register' 'llama.cpp' $log
+            Assert ((Invoke-Simulation 'approved' 'Basalt' $log) -match 'BIND 0\.0\.0\.0 .*page=False') 'the page is open by default'
+            $null = Invoke-Simulation 'register open' 'llama.cpp' $log
+            Get-Content $lanFile -Raw | Add-Content $log
+            Assert ((Invoke-Simulation 'approved' 'Basalt' $log) -match 'BIND 0\.0\.0\.0 .*page=True') 'the switch did not open the page'
+            Assert ((Invoke-Simulation 'approved' 'llama.cpp' $log) -match 'BIND 0\.0\.0\.0 .*page=False') 'the switch changed llama.cpp'
+            foreach ($case in $protections) { Assert ((Invoke-Simulation $case 'Basalt' $log) -match 'BIND 127\.0\.0\.1 .*page=False') "open to the network with the switch on and: $case" }
+            $null = Invoke-Simulation 'register' 'llama.cpp' $log
+            Assert ((Invoke-Simulation 'approved' 'Basalt' $log) -match 'BIND 0\.0\.0\.0 .*page=False') 'running without the switch did not close the page'
+        } finally { Remove-Item $lanFile -ErrorAction SilentlyContinue }
+        $source = Get-Content (Join-Path $clone 'LocalCoding.ps1') -Raw
+        Assert ($source.Contains('anyone on this network can read recent chats and change settings') -and $source -notmatch '--allowed-host|--cors-origin') 'the warning is missing, or a Basalt check was turned off'
+        'off by default, on with the switch, off again without it; still this PC only with 6 kinds of missing or wrong protection'
+    }
     Check '9 Basalt controls stay on this PC' {
         param($log)
         # The launcher's own options, with Basalt's mock engine and spare loopback ports, so no GPU and no open port.
-        Assert ((Get-Content (Join-Path $clone 'LocalCoding.ps1') -Raw).Contains('if ($shared) { $access += ''--web-host'', ''127.0.0.1'', ''--web-port'', "$basaltPagePort" }')) 'the launcher no longer keeps the page on this PC'
+        Assert ((Get-Content (Join-Path $clone 'LocalCoding.ps1') -Raw).Contains('if ($split) { $access += ''--web-host'', ''127.0.0.1'', ''--web-port'', "$basaltPagePort" }')) 'the launcher no longer keeps the page on this PC'
         $basalt = Join-Path $clone 'basalt\basalt-v0.11.0-windows-arm64\bin\basalt.exe'
         $null = Start-Process $basalt -ArgumentList 'serve --mock-engine --host 127.0.0.1 --port 19932 --web-host 127.0.0.1 --web-port 19933' -WindowStyle Hidden -PassThru -RedirectStandardOutput "$log.server" -RedirectStandardError "$log.server.err"
         try {
