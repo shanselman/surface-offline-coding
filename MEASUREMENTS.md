@@ -44,6 +44,8 @@ One new prompt of about 112,000 tokens with a bug and a calibration ID halfway t
 
 The one miss answered `` `attempt < max` RTX-417592 ``: the right fix, in the wrong format. The 32K version of this probe also missed once, in one of three runs of Qwen4 on Basalt; that answer was not kept.
 
+GPU memory for llama.cpp at other context sizes, after one short reply: Qwen4 uses 39.7 GB at 32K, 46.5 GB at 256K and 54.3 GB at 512K; Flash Next uses 69.3 GB at 64K and 76.1 GB at 256K. The menu's figures for Qwen4 at 64K (40.7 GB) and Flash Next at 32K (68.4 GB) are estimated from these.
+
 ### Qwen4 (small) and smaller Surfaces
 
 This is a community pack ([florian862-art](https://huggingface.co/florian862-art/Qwen4-35B-A3B-STQ-Basalt)) with the experts at 2.75 bits instead of 4. Basalt's own [precision tests](https://github.com/jesdga95/basalt/blob/v0.11.0/docs/precision/qwen4-35b-a3b.md) put its most likely next word in agreement with the original model 91% of the time.

@@ -24,7 +24,7 @@ This is the table on a 128 GB Surface that gives 80 GB to the GPU. Yours shows w
 | Qwen3.8 Flash Next | Basalt | `basalt-flash` | 81.6 GB | 61 GB | 16.2 s | 68 | 8/8 |
 | Qwen4-35B-A3B (small) | Basalt | `basalt-qwen4-small` | 25.6 GB | 18 GB | 9.3 s | 144 | 7/8 |
 | Qwen4-35B-A3B | llama.cpp | `llama-qwen4` | 55.9 GB | 42.7 GB | 32.8 s | 55 | 8/8 |
-| Qwen3.8 Flash Next | llama.cpp | `llama-flash` | 91.1 GB | 71.4 GB | 54.6 s | 38 | 7/8 |
+| Qwen3.8 Flash Next | llama.cpp | `llama-flash` | 91.1 GB | 71.6 GB | 54.6 s | 38 | 7/8 |
 
 **First word** is the wait before a reply starts after a new 32K-token prompt, about the size of a few dozen source files. Later messages in the same session start much sooner. **Coding** is how many small bug fixes passed their tests, counting OpenCode and Copilot together. The tasks are too small and too few to rank the models. [Measurements](MEASUREMENTS.md) lists every run, including the misses.
 
