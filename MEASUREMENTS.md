@@ -1,0 +1,170 @@
+# Measurements
+
+These are the measurements behind the table in the [README](README.md), all from one 128 GB Surface with 80 GiB given to the GPU. Other Surface sizes have not been measured. "Launcher" below means the setup scripts this repository had before `LocalCoding.cmd`; the engine settings are the same unless a section says otherwise.
+
+## Both agents, both engines (current)
+
+Measured 2026-12-28 on Windows ARM64 build 28000, driver 621.47, with `LocalCoding.cmd` from a clean clone, llama.cpp b13146, Basalt v0.11.0, OpenCode 1.19.6 and Copilot CLI 1.0.129 in offline mode. Every server ran at 128K context (131,072 tokens), with a 16,384-token output limit and a 240 s limit per task. Every combination also passed a tool-call check and a one-line file fix.
+
+| Runs passed (OpenCode, Copilot) | nested-ranges | async-cache | inventory-ledger |
+| --- | --- | --- | --- |
+| Qwen4 on Basalt | 2/2, 2/2 | 2/2, 1/2 | 2/2, 2/2 |
+| Qwen4 (small) on Basalt | 2/2, 2/2 | 1/1, 1/1 | 0/1, 1/1 |
+| Flash Next on Basalt | 2/2, 2/2 | 1/1, 1/1 | 1/1, 1/1 |
+| Qwen4 on llama.cpp | 2/2, 2/2 | 1/1, 1/1 | 1/1, 1/1 |
+| Flash Next on llama.cpp | 2/2, 2/2 | 1/1, 1/1 | 0/1 (time limit), 1/1 |
+
+Time per passing or failing task was 14 to 51 s for Qwen4 on Basalt, 20 to 223 s for the small version, 31 to 146 s for Flash Next on Basalt, 25 to 187 s for Qwen4 on llama.cpp and 52 to 240 s for Flash Next on llama.cpp. The README's coding score adds up each row.
+
+**The nested-ranges wording changed.** The task used to say only "Merge overlapping or touching inclusive ranges". Seven of 30 runs with that wording failed, and all seven failed the last assertion only: they had merged `[1,8]` with `[9,9]`, which is a fair reading for whole numbers. The prompt now adds "Ranges touch only when they share an endpoint, so [1,8] and [9,9] stay separate." The assertions did not change. All 20 runs with the new wording passed, and only those are in the table above. With the old wording:
+
+| nested-ranges, old wording | OpenCode | Copilot |
+| --- | --- | --- |
+| Qwen4 on Basalt | 3/4 | 4/4 |
+| Qwen4 (small) on Basalt | 2/4 | 2/2 |
+| Flash Next on Basalt | 1/4 | 2/2 |
+| Qwen4 on llama.cpp | 2/2 | 3/4 |
+| Flash Next on llama.cpp | 2/2 | 2/2 |
+
+All coding results in the older sections below used the old wording.
+
+### The hidden bug at 112K
+
+One new prompt of about 112,000 tokens with a bug and a calibration ID halfway through. The score needs the right operator and ID; Markdown inline code is allowed.
+
+| | First word | Tokens/s | GPU memory after | Found |
+| --- | ---: | ---: | ---: | --- |
+| Qwen4 on Basalt | 19.8 to 22.8 s | 86 to 140 | 24.4 GB | 4 of 5 |
+| Qwen4 (small) on Basalt | 30.5 to 41.6 s | 84 to 159 | 17.9 GB | 4 of 4 |
+| Flash Next on Basalt | 69.8 s | 57 | 56.9 GB | 1 of 1 |
+| Qwen4 on llama.cpp | 96.6 to 105.9 s | 46 to 54 | 42.7 GB | 2 of 2 |
+| Flash Next on llama.cpp | 221.7 s | 33 | 71.6 GB | 1 of 1 |
+
+The one miss answered `` `attempt < max` RTX-417592 ``: the right fix, in the wrong format. The 32K version of this probe also missed once, in one of three runs of Qwen4 on Basalt; that answer was not kept.
+
+### Qwen4 (small) and smaller Surfaces
+
+This is a community pack ([florian862-art](https://huggingface.co/florian862-art/Qwen4-35B-A3B-STQ-Basalt)) with the experts at 2.75 bits instead of 4. Basalt's own [precision tests](https://github.com/jesdga95/basalt/blob/v0.11.0/docs/precision/qwen4-35b-a3b.md) put its most likely next word in agreement with the original model 91% of the time.
+
+To estimate a 32 GB Surface, Basalt was started with `--vram-reserve-mib 62000`, which leaves it about 17 GB beside Windows' own 3 GB, and with the n-gram table read from the SSD. At 128K context it then read 32K tokens in 11.8 s and 112K in 35.2 s, wrote 133 to 152 tokens/s, found the hidden bug both times, and total GPU use peaked at 17.9 GB. With about 12 GB it still worked, at 84 to 91 tokens/s. This limits GPU memory only. A real 32 GB machine also has less memory for Windows and may have a smaller GPU.
+
+### Tried and left out: Qwen3.8-27B
+
+This dense model was meant for smaller machines, but at 128K it needs 25.3 GB on Basalt and 28.2 GB on llama.cpp, about the same as Qwen4 on Basalt. It took 14.6 s and 58.3 s to the first word at 32K, 85.6 s and 282.7 s at 112K, and wrote 33 to 44 tokens/s. It was not given the coding tasks.
+
+## Repeat them
+
+`LocalCoding.cmd benchmark <id>` times one new 32K-token prompt with a bug and a calibration ID hidden halfway through. Add `-Long` for the 112K-token version. It fails rather than report a result if the server reused an earlier prompt. `LocalCoding.cmd benchmark <id> -CodingTasks` gives each agent three small JavaScript bugs in a temporary folder, with shell commands denied, then runs assertions against the edited files. That runs JavaScript written by the model. The time limit is 240 seconds per task.
+
+Results go to the ignored `comparison` folder. Keep the raw logs private, because tool traces can contain file paths. A result worth sharing states the Windows build, driver, engine version, context, GPU memory share and model revision. The benchmark uses the running server's normal settings, with a random first line so nothing can come from a prompt cache. The older results used servers with caching turned off.
+
+JavaScript runs in the Bun runtime inside OpenCode, so Node.js is not needed. The older results used Node.js.
+
+## Older: Qwen4, Basalt against llama.cpp
+
+Measured 2026-12-28 on Windows ARM64 build 28000, driver 621.47, 80 GiB GPU allocation, Balanced power plan, one request at a time, 128K context on both engines:
+
+- **llama.cpp:** b13146 ARM64 CUDA, Qwen4 Q8_0 (both shards from [catalog.json](catalog.json), hashes verified), built-in MTP with 3 draft tokens, the Qwen4 launcher's settings.
+- **Basalt:** v0.11.0 Windows ARM64, NVFP4 pack, INT8 KV cache, 1 slot.
+
+Both used the same synthetic prompts, and every sample reported 0 cached prompt tokens. The gate samples each started a fresh server. The first five llama.cpp 32K samples (the A/A noise-floor run) shared one server with prompt caching off, and the first Basalt 32K sample ran on its own server before the gate script existed. Thinking was on with high effort and the model card's sampling (temperature 1.0, top-p 0.95, top-k 20).
+
+| Cold retry-bug probe | llama.cpp | Basalt |
+| --- | ---: | ---: |
+| 32,786 tokens: time to first token, median (range) | 32.8 s (29.4–34.3), n=7 | 6.3 s (6.0–6.9), n=5 |
+| 65,542 tokens: time to first token | 57.9 s (56.3–60.6), n=3 | 13.0 s (12.8–14.9), n=3 |
+| 111,978 tokens (held out): time to first token | 109.9 s, n=1 | 24.1 s, n=1 |
+| Prompt read, server-reported (32K / 64K / 112K) | 999 / 1,133 / 1,020 tok/s | 5,243 / 5,112 / 4,683 tok/s |
+| Generation, client-measured median (32K / 64K / 112K) | 54.8 / 58.1 / 49.3 tok/s | 135.8 / 129.8 / 129.1 tok/s |
+| Correct operator and ID, Markdown inline code allowed (32K / 64K / 112K) | 6/7, 2/3, 0/1 | 5/5, 3/3, 1/1 |
+| Plain text exactly as requested | 1/11 | 0/9 |
+| Peak GPU memory / Windows committed memory (sampled) | 42.5 / 77.6 GiB | 26.4 / 72.2 GiB |
+
+| OpenCode coding tasks, 16,384-token output limit, 240 s limit | llama.cpp | Basalt |
+| --- | --- | --- |
+| nested-ranges | Passed, 76.9 s | Passed, 13.9 s |
+| async-cache | Passed, 208.4 s | Passed, 19.8 s |
+| inventory-ledger | Passed, 175.5 s | Passed, 25.6 s |
+| Tool calls | 16, all completed, no errors | 12, all completed, no errors |
+
+The three llama.cpp probe misses were right but formatted differently: a fenced code block (```` ```\n< RTX-417592\n``` ````, which the shared scorer does not unwrap) at 32K and at 64K, and `` `attempt < max` RTX-417592 `` at 112K. Both engines tend to wrap the operator in inline code, so plain-text exact matches were rare on both.
+
+**Verdict.** The pre-registered bar was at least 25% faster median cold time to first token, or time to a passing coding patch, beyond baseline noise, with no regression in assertions, tool parsing, streaming or the planted fact. Basalt was 78–81% faster to first token at every depth, with no overlap between the ranges, and 5.5–10.5× faster to each passing patch. It passed every assertion and probe, and no tool call failed. That clears the bar, so Basalt gets an opt-in launcher. llama.cpp stays the default for its wider model choice, LAN serving and 512K Qwen4 context.
+
+**Limits.** The coding tasks and the 112K holdout ran once per engine, so they show a direction, not a pass rate. The quantization (NVFP4 vs Q8_0), KV cache (INT8 vs F16) and speculation differ, so this compares configurations rather than engines alone. Memory was sampled about every 2 s; Windows committed memory includes other processes. Model files were probably in the OS file cache after the first load. Structured output, concurrency and contexts above 128K were not measured.
+
+The first OpenCode run against Basalt failed all three tasks before any edit with `APIError: Cannot connect to API: ECONNREFUSED ... http://127.0.0.1:9931/v1/chat/completions`. compare.py had created the fixtures inside the checkout, so OpenCode merged the repo's `opencode.json` (port 9931) over the trial config. compare.py now creates fixtures in the system temp folder. Earlier compare.py results in the README ran against port 9931, so they reached the intended server. The first held-out request asked for 114,688 prompt tokens plus 16,384 output tokens, more than the 131,072-token window, and Basalt rejected it with HTTP 400. The holdout was rerun at 111,978 tokens on both engines.
+
+## Older: Flash Next, Basalt against llama.cpp
+
+Same machine, day, harness and rules as the Qwen4 runs, at 128K context on both engines:
+
+- **llama.cpp:** b13146, Unsloth UD-IQ4_XS (4 shards) with the Q8_0 MTP draft at 3 tokens (all hashes from [catalog.json](catalog.json) verified), the Flash Next launcher's settings with prompt caching off.
+- **Basalt:** v0.11.0, the UD-IQ3_XXS pack above, INT8 KV cache, 1 slot.
+
+| Cold retry-bug probe | llama.cpp | Basalt |
+| --- | ---: | ---: |
+| 32,816 tokens: time to first token, median (range) | 54.6 s (54.1–58.5), n=5 | 16.2 s (16.1–17.0), n=5 |
+| 65,572 tokens: time to first token | 116.0 s (111.9–117.5), n=3 | 33.6 s (33.2–34.2), n=3 |
+| 112,008 tokens (held out): time to first token | 199.7 s, n=1 | 58.9 s, n=1 |
+| Prompt read, server-reported (32K / 64K / 112K) | 602 / 566 / 561 tok/s | 2,044 / 1,960 / 1,910 tok/s |
+| Generation, client-measured median (32K / 64K / 112K) | 38.5 / 38.2 / 32.2 tok/s | 67.6 / 71.8 / 66.2 tok/s |
+| Correct operator and ID (semantic / plain text exactly) | 9/9 / 9/9 | 9/9 / 9/9 |
+| Peak GPU memory / Windows committed memory (sampled) | 71.4 / 103.5 GiB | 61.0 / 92.9 GiB |
+
+| OpenCode coding tasks, 4,096-token output limit (Flash Next's profile), 240 s limit | llama.cpp | Basalt |
+| --- | --- | --- |
+| nested-ranges | Passed, 150.8 s | Passed, 106.2 s |
+| async-cache | Failed: `AssertionError [ERR_ASSERTION]: Expected values to be strictly equal: 3 !== 2` (agent finished in 163.4 s) | Passed, 118.1 s |
+| inventory-ledger | Timed out at 240 s; its patch then passed the assertions | Passed, 190.1 s |
+| Tool calls | 18; 17 completed, 1 error (below) | 28, all completed, no errors |
+
+The llama.cpp tool error was the model calling OpenCode's skill tool with an unknown name: `Skill "nonexistent" not found. Available skills: autoreview, customize-opencode`. Those skills come from this PC's user OpenCode setup, which compare.py does not hide. OpenCode parsed and ran the call; it was a bad call, not a parse failure.
+
+**Verdict.** Basalt was 70–71% faster to first token at every depth, with no overlap between the ranges, and passed all three tasks where llama.cpp passed one inside the time limit. The probe answers were correct on both. That clears the same bar, so Flash Next also gets an opt-in Basalt launcher.
+
+**Limits.** These measurements carry the same caveats as Qwen4, plus two more. The Basalt pack is a smaller 3-bit quantization (UD-IQ3_XXS) against llama.cpp's 4-bit UD-IQ4_XS, so some of the speed comes from moving fewer bytes. Three synthetic tasks, run once each, cannot show whether IQ3_XXS loses quality on real code. The README's earlier llama.cpp Flash Next result (all 3 patches passed, 2 of 3 agent runs within 240 s, at 32K context) came from a different context and harness version, and with one run per task the difference from today's single pass within the time limit is not conclusive. Memory was sampled only about every 6.6 s during these runs. The [older N1X fork](https://github.com/SuperDistance/basalt-rtx-spark) publishes 104.5 tok/s single-chat generation and 2,766 tok/s reading 64K for this pack with a 96 GiB GPU allocation; on this 80 GiB Surface, generation measured 66–72 tok/s on these long prompts and prompt reading about 1,960 tok/s at 64K.
+
+## Older: llama.cpp at 256K
+
+Each model was loaded at 256K and given a single synthetic repository prompt of about 236K tokens with a buggy retry check and calibration ID planted halfway through:
+
+| Model | GPU use at 256K | Time to read 236K tokens | Result |
+| --- | --- | --- | --- |
+| Coder Next | 52.8 GiB | 246 s (962 tokens/s) | Correct fix and ID |
+| Flash Next | 74.1 GiB | 370 s (638 tokens/s) | Found the ID, wrong operator |
+| Inkling 2 Mini | 28.9 GiB | 673 s (354 tokens/s) | Correct fix and ID |
+
+GPU use includes about 2 GiB of idle desktop use. Flash Next at 256K leaves little headroom, so close other GPU apps first. Flash Next gave the same wrong operator at 32K, 64K and 128K with thinking disabled, so its miss is not caused by the long context. Reading a full window takes minutes. OpenCode reuses the server's prompt cache between turns, so later turns only process new tokens. This is one synthetic probe per model; it doesn't measure quality across a real repository.
+
+## Older: llama.cpp Qwen4 at 512K
+
+The Qwen4 launcher uses Unsloth's Q8_0 GGUF at a pinned revision. Its second shard holds only the 20B-entry n-gram (Engram) table. The launcher keeps that table on the CPU side and reads rows from disk on demand (`-ot per_layer_token_embd=CPU --lazy-mode on`), so it doesn't take GPU memory or stay resident in RAM. Keep both shards in the same folder. Speculative decoding uses the MTP layer built into the first shard, which includes Qwen's December 7 MTP update. Sampling follows the model card's thinking-mode settings: temperature 1.0, top-p 0.95, top-k 20, min-p 0.
+
+Qwen4 is trained for 1,048,576 tokens and keeps a KV cache on only 10 of its 40 layers, so the launcher also offers 512K. One loopback probe on this Surface, with the default 72 GiB page file:
+
+| Context | GPU use | Probe | Result |
+| --- | --- | --- | --- |
+| 64K | 38.8 GiB | Short coding reply | Correct. 72 output tokens/s; MTP accepted 99 of 138 drafted tokens |
+| 512K | 52.8 GiB | Passphrase at 50% of a 206,508-token prompt | Found. 1,083 tokens/s prefill (191 s), 48 tokens/s output |
+| 512K | 52.8 GiB | Passphrase at 90% of a 471,249-token prompt | Found. 845 tokens/s prefill (557 s), 43 tokens/s output |
+
+GPU use includes about 1.4 GiB of idle desktop use. The server's committed memory reached about 61 GiB during the 471K probe. If Windows reports low virtual memory at 512K, close other apps or raise the page file.
+
+## Older: llama.cpp speed settings
+
+llama.cpp uses the fastest speculative decoding measured on this Surface (median of 3 runs each, recommended sampling, 32K context):
+
+| Model | Without speculation (write / edit) | Launcher setting (write / edit) | Also tried |
+| --- | --- | --- | --- |
+| Coder Next | 77 / 73 | `ngram-mod`: 74 / 93 | — |
+| Flash Next | — | MTP, 3 tokens: 66 / 69 | MTP 2: 61 / 62; MTP 3 + ngram: 61 / 62 |
+| Inkling 2 Mini | 38 / 37 | DSpark, 3 tokens: 48 / 56 | DSpark 2: 40 / 45; DSpark 4: 36 / 46; ngram only: 38 / 48; DSpark 2 + ngram: 46 / 54; DSpark 3 + ngram: 43 / 48 |
+
+Results from published reports are similar: about 50 tokens/s for Inkling 2 Mini under vLLM on DGX Spark, and 56 with its drafter. The community Flash Next FP4 TensorFold engine measured 56 tokens/s on this machine, below the GGUF/MTP path. Much higher figures online come from GPUs with far more memory bandwidth, such as the RTX 5090. A larger batch did not speed up Inkling's prompt reading (740 vs 722 tokens/s at 59K).
+
+Inkling 2 Mini's model card warns that it can loop while debugging and may delete or overwrite files without confirmation. The included OpenCode profile allows shell commands without prompts, so use it in a project under version control.
+
+The coding comparison used a 32,768-token context and one active slot for both models. The three single-run JavaScript tasks use fresh fixtures and independently executed assertions. Flash Next took 89 s and 227 s on the completed tasks. Its cache patch independently passed the assertions after the agent timed out at 240 s. Coder Next took 21–26 s per task. These numbers characterize this sample, model quantizations and harness configuration.
+
+Qwen4-35B-A3B passed all three tasks against the launcher's 128K server, but the 3/3 combines runs with different output limits. With the 4,096-token output limit that compare.py then applied to every model, it passed nested-ranges in 36 s and async-cache in 124 s. It failed inventory-ledger at the 240 s timeout before making any edit. A rerun with a 900 s timeout showed why: it stopped at exactly 4,096 output tokens while still reasoning. With a 16,384-token limit, which matches its OpenCode profile, it passed in 101 s after a reasoning step of about 3,830 tokens. Flash Next's results above used the old 4,096 limit. Each task was a single run. compare.py now uses each model's output limit from `opencode.json` (16,384 for Qwen4, 4,096 for the others); pass `--output` to override it.
