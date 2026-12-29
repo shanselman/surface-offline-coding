@@ -10,6 +10,8 @@ Open PowerShell and paste:
 irm https://raw.githubusercontent.com/shanselman/surface-offline-coding/main/LocalCoding.ps1 | iex
 ```
 
+Paste it into an open PowerShell window, not into the Windows Run box: Microsoft Defender blocks this kind of command there because scams use it. If you'd rather not paste a command, download this repository as a ZIP from GitHub and extract it.
+
 This puts the scripts in a `localcoding` folder in your user folder and opens the menu. After that, double-click `LocalCoding.cmd` in that folder. If you cloned or downloaded this repository instead, double-click `LocalCoding.cmd` there.
 
 You need a Surface Laptop Ultra or another ARM64 Windows PC with an NVIDIA RTX Spark chip and its NVIDIA driver. Nothing else has to be installed first. The menu shows every download's size and license, and your free disk space, before it downloads anything.
