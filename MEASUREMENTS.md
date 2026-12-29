@@ -1,8 +1,55 @@
 # Measurements
 
-These are the measurements behind the table in the [README](README.md), all from one 128 GB Surface with 80 GiB given to the GPU. Other Surface sizes have not been measured. "Launcher" below means the setup scripts this repository had before `LocalCoding.cmd`; the engine settings are the same unless a section says otherwise.
+These are the measurements behind the table in the [README](README.md), all from one 128 GB Surface. It gave 80 GB to the GPU unless a section says 64. Other Surface sizes have not been measured. "Launcher" below means the setup scripts this repository had before `LocalCoding.cmd`; the engine settings are the same unless a section says otherwise.
 
-## Both agents, both engines (current)
+## Basalt 0.12.0 (current)
+
+Measured 2026-12-29 on Windows ARM64 build 28000, driver 621.47, OpenCode 1.19.6 and Copilot CLI 1.0.129, with 64 GB given to the GPU and the PC plugged in. Speeds are the median of three runs (range in brackets), each on a fresh server with nothing cached. The replies are only about 90 to 600 tokens long, so tokens/s is noisy.
+
+| 128K context | First word, 32K prompt | Tokens/s | First word, 112K prompt | Tokens/s | Peak GPU memory |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Qwen4 | 4.7 s (4.7 to 4.8) | 185 (139 to 191) | 16.3 s (16.3 to 16.5) | 166 (144 to 175) | 26.1 GB |
+| Qwen4 (small) | 7.9 s (7.7 to 7.9) | 166 (156 to 172) | 25.4 s (25.2 to 25.5) | 171 (157 to 172) | 25.1 GB |
+| Flash Next | 16.0 s (14.9 to 16.5) | 72 (70 to 83) | 53.3 s (52.9 to 54.7) | 71 (70 to 73) | 61.3 GB |
+
+The small model uses more memory when there is room. The menu's 18 GB for it is with Basalt held to a small budget, [measured on 0.11.0](#qwen4-small-and-smaller-surfaces).
+
+| 256K context, one new prompt of about 239,000 tokens | Found the bug | First word | Tokens/s | Peak GPU memory | Lowest free Windows memory |
+| --- | --- | ---: | ---: | ---: | ---: |
+| Qwen4 | 3 of 3 | 39.5 to 39.8 s | 126 to 153 | 27.3 GB | 28.7 GB |
+| Qwen4 (small) | 1 of 1 | 56.4 s | 147 | 25.4 GB | 28.5 GB |
+| Flash Next | 1 of 1 | 118.5 s | 63 | 62.1 GB | 10.4 GB |
+
+The hidden bug was found in 16 of the 18 speed runs above, and in 3 of 4 later checks at 112K. All three misses gave the right operator and ID, but inside a code block, which the score does not allow.
+
+| Coding runs passed (OpenCode, Copilot) | nested-ranges | async-cache | inventory-ledger |
+| --- | --- | --- | --- |
+| Qwen4 | 2/2, 2/2 | 1/1, 1/1 | 1/1, 1/1 |
+| Qwen4 (small) | 2/2, 2/2 | 1/1, 1/1 | 1/1, 1/1 |
+| Flash Next | 2/2, 2/2 | 0/1, 1/1 | 1/1, 1/1 |
+
+The same session repeated these tasks for Qwen4 on llama.cpp b13146, which has not changed: 6 of 8, with two OpenCode runs stopped at the 240 s limit. The README adds them to the earlier 8 of 8.
+
+### 0.12.0 against 0.11.0
+
+Both versions took turns on the same day at the same 64 GB. Each also passed 4 of 4 nested-ranges runs and its tool checks with both models.
+
+| Median of 3 | 0.11.0 | 0.12.0 | Change |
+| --- | ---: | ---: | ---: |
+| Qwen4, first word at 32K / 112K | 5.0 s / 18.4 s | 4.7 s / 16.3 s | -5% / -11% |
+| Qwen4, tokens/s at 32K / 112K | 132 / 134 | 185 / 166 | +40% / +24% |
+| Flash Next, first word at 32K / 112K | 13.8 s / 47.8 s | 16.0 s / 53.3 s | +16% / +11% |
+| Flash Next, tokens/s at 32K / 112K | 73 / 66 | 72 / 71 | -2% / +7% |
+
+The rule set before the test allowed no median to get more than 5% worse, so by that rule 0.12.0 failed: Flash Next waits longer for its first word. The owner of this repository chose to move anyway, because Qwen4 is the default and one engine version is simpler than two. Basalt's own notes claim about 7% for Qwen4's writing speed; short replies make the gain here look larger than it may be.
+
+### When an agent disconnects
+
+If a client goes away, the engine should stop working for it. For Qwen4 on Basalt 0.12.0 and on llama.cpp b13146, a connection was dropped in the middle of a streamed reply, while a 112K prompt was being read, and during a reply that was not streamed, both with a clean close and with a reset. Basalt's GPU load was gone within 0.8 s every time and llama.cpp's within 1.9 s, and a new request was answered within 1.8 s.
+
+## Both agents, both engines, with Basalt 0.11.0
+
+The llama.cpp rows here are the current ones. The Basalt rows are kept for comparison.
 
 Measured 2026-12-28 on Windows ARM64 build 28000, driver 621.47, with `LocalCoding.cmd` from a clean clone, llama.cpp b13146, Basalt v0.11.0, OpenCode 1.19.6 and Copilot CLI 1.0.129 in offline mode. Every server ran at 128K context (131,072 tokens), with a 16,384-token output limit and a 240 s limit per task. Every combination also passed a tool-call check and a one-line file fix.
 
@@ -14,7 +61,7 @@ Measured 2026-12-28 on Windows ARM64 build 28000, driver 621.47, with `LocalCodi
 | Qwen4 on llama.cpp | 2/2, 2/2 | 1/1, 1/1 | 1/1, 1/1 |
 | Flash Next on llama.cpp | 2/2, 2/2 | 1/1, 1/1 | 0/1 (time limit), 1/1 |
 
-Time per passing or failing task was 14 to 51 s for Qwen4 on Basalt, 20 to 223 s for the small version, 31 to 146 s for Flash Next on Basalt, 25 to 187 s for Qwen4 on llama.cpp and 52 to 240 s for Flash Next on llama.cpp. The README's coding score adds up each row.
+Time per passing or failing task was 14 to 51 s for Qwen4 on Basalt, 20 to 223 s for the small version, 31 to 146 s for Flash Next on Basalt, 25 to 187 s for Qwen4 on llama.cpp and 52 to 240 s for Flash Next on llama.cpp. The README's llama.cpp coding scores add up each row, plus the repeat above for Qwen4.
 
 **The nested-ranges wording changed.** The task used to say only "Merge overlapping or touching inclusive ranges". Seven of 30 runs with that wording failed, and all seven failed the last assertion only: they had merged `[1,8]` with `[9,9]`, which is a fair reading for whole numbers. The prompt now adds "Ranges touch only when they share an endpoint, so [1,8] and [9,9] stay separate." The assertions did not change. All 20 runs with the new wording passed, and only those are in the table above. After later fixes to the scripts, all 20 were run again and passed again; the table and the README's score don't count those. With the old wording:
 
@@ -40,7 +87,7 @@ One new prompt of about 112,000 tokens with a bug and a calibration ID halfway t
 | Qwen4 on llama.cpp | 96.6 to 105.9 s | 46 to 54 | 42.7 GB | 2 of 2 |
 | Flash Next on llama.cpp | 221.7 s | 33 | 71.6 GB | 1 of 1 |
 
-"After" is once the reply ended. Memory peaks while the prompt is read: 26.8 GB for Qwen4 on Basalt, which is the figure the menu uses. About 3 GB of every figure here is Windows itself.
+"After" is once the reply ended. Memory peaks while the prompt is read: 26.8 GB for Qwen4 on Basalt. About 3 GB of every figure here is Windows itself.
 
 The one miss answered `` `attempt < max` RTX-417592 ``: the right fix, in the wrong format. The 32K version of this probe also missed once, in one of three runs of Qwen4 on Basalt; that answer was not kept.
 
@@ -105,6 +152,15 @@ This dense model was meant for smaller machines, but at 128K it needs 25.3 GB on
 Results go to the ignored `comparison` folder. Keep the raw logs private, because tool traces can contain file paths. A result worth sharing states the Windows build, driver, engine version, context, GPU memory share and model revision. The benchmark uses the running server's normal settings, with a random first line so nothing can come from a prompt cache. The older results used servers with caching turned off.
 
 JavaScript runs in the Bun runtime inside OpenCode, so Node.js is not needed. The older results used Node.js.
+
+## Moving to a new Basalt release
+
+1. Read the release notes' "Upgrading" section. The flags this repository uses are in `Start-Engine` in `LocalCoding.ps1`.
+2. In `catalog.json`, change the Basalt entry's `version`, `url`, `bytes` and `sha256`. Nothing else names the version. The next start replaces the old engine; models and Python stay.
+3. Compare old and new from two clones, taking turns, on AC power, with nothing else on the GPU. For Qwen4 and Flash Next at 128K: `benchmark` and `benchmark -Long` three times each on a fresh server, `check`, and `benchmark -CodingTasks -Tasks nested-ranges` twice for each agent.
+4. The bar used for 0.12.0: everything passes, no median gets more than 5% worse, and Qwen4 improves by more than the old version's own spread. If you move although the bar isn't met, write down why, as above.
+5. Run `Test-Acceptance.ps1 -Fresh`. Gates 5 to 8 load models. Leave out models that don't fit with `-Choice`.
+6. Update `published` and `gpuGB` in `catalog.json`, the README tables and this file. Don't mix versions in one row.
 
 ## Older: Qwen4, Basalt against llama.cpp
 

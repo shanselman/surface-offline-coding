@@ -84,15 +84,15 @@
    "context": 128,
    "gpuGB": {
     "64": 25.9,
-    "128": 26.8,
-    "256": 28.2
+    "128": 26.1,
+    "256": 27.3
    },
    "published": {
-    "firstToken32K": 6.3,
-    "coding": "11/12",
-    "tokensPerSecond32K": 136,
-    "firstToken112K": 24.1,
-    "tokensPerSecond112K": 129
+    "firstToken32K": 4.7,
+    "coding": "8/8",
+    "tokensPerSecond32K": 185,
+    "firstToken112K": 16.3,
+    "tokensPerSecond112K": 166
    },
    "files": [
     {
@@ -113,15 +113,15 @@
    "output": 16384,
    "context": 128,
    "gpuGB": {
-    "128": 61.0,
-    "256": 63.0
+    "128": 61.3,
+    "256": 62.1
    },
    "published": {
-    "firstToken32K": 16.2,
-    "coding": "8/8",
-    "tokensPerSecond32K": 68,
-    "firstToken112K": 58.9,
-    "tokensPerSecond112K": 66
+    "firstToken32K": 16.0,
+    "coding": "7/8",
+    "tokensPerSecond32K": 72,
+    "firstToken112K": 53.3,
+    "tokensPerSecond112K": 71
    },
    "files": [
     {
@@ -143,14 +143,14 @@
    "context": 128,
    "gpuGB": {
     "128": 18.0,
-    "256": 26.9
+    "256": 25.4
    },
    "published": {
-    "firstToken32K": 9.3,
-    "tokensPerSecond32K": 144,
-    "coding": "7/8",
-    "firstToken112K": 30.5,
-    "tokensPerSecond112K": 159
+    "firstToken32K": 7.9,
+    "tokensPerSecond32K": 166,
+    "coding": "8/8",
+    "firstToken112K": 25.4,
+    "tokensPerSecond112K": 171
    },
    "files": [
     {
@@ -179,7 +179,7 @@
    },
    "published": {
     "firstToken32K": 32.8,
-    "coding": "8/8",
+    "coding": "14/16",
     "tokensPerSecond32K": 55,
     "firstToken112K": 109.9,
     "tokensPerSecond112K": 49
