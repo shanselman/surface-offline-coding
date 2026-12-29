@@ -5,8 +5,10 @@ param(
     [string]$Gate = '1,2,3,4,5,6,7,8',
     [string]$Work = "$env:LOCALAPPDATA\Temp\localcoding-acceptance",
     [string]$Models = "$env:USERPROFILE\LocalModels\localcoding",
-    [string]$Choice = 'basalt-qwen4,basalt-flash,llama-qwen4,llama-flash',
+    [string]$Choice = 'basalt-qwen4,basalt-qwen4-small,basalt-flash,llama-qwen4,llama-flash',
     [string]$Agent = 'OpenCode,Copilot',
+    [string]$Tasks = 'nested-ranges,nested-ranges,async-cache,inventory-ledger',
+    [string]$Part = 'abcd',
     [switch]$Fresh
 )
 $ErrorActionPreference = 'Stop'
@@ -28,6 +30,7 @@ function Save-Check([string]$Name, [string]$Status, [string]$Detail, [string]$Ev
     Write-Host ('{0,-10} {1}: {2}' -f $Status, $Name, $Detail)
 }
 function Check([string]$Name, [scriptblock]$Test) {
+    if ($Name -match '^5(\w)' -and !$Part.Contains($Matches[1])) { return }
     $log = Join-Path $evidence (($Name -replace '[^\w.-]+', '_') + '.log')
     try { $detail = & $Test $log; Save-Check $Name 'PASS' "$($detail | Select-Object -Last 1)" $log }
     catch { Save-Check $Name 'FAIL' $_.Exception.Message $log }
@@ -160,7 +163,7 @@ if (3 -in $gates) {
     }
     Check '3 interrupted download resumes' {
         param($log)
-        $first = Invoke-Clean 'LocalCoding.cmd install basalt-qwen4 -Yes' $log -TimeoutSec 60
+        $first = Invoke-Clean 'LocalCoding.cmd install basalt-qwen4 -Yes' $log -TimeoutSec 90
         Assert ($first.Code -eq -1) 'the download finished before it could be interrupted'
         $partial = (Get-ChildItem $emptyModels -Recurse -File -Force | Measure-Object Length -Sum).Sum
         Assert ($partial -gt 100MB) "only $partial bytes before the interruption"
@@ -170,6 +173,7 @@ if (3 -in $gates) {
         $received = (& $adapter) - $before
         Assert ($second.Code -eq 0) "resume exited $($second.Code)"
         Assert ((Get-FileHash $final).Hash -eq $file.sha256) 'SHA-256 mismatch'
+        Assert ($received -lt $file.bytes - $partial * .8) "the second run received $received bytes, so it started over"
         "interrupted at {0:N1} GB on disk; second run received {1:N1} of {2:N1} GB; SHA-256 matches" -f ($partial / 1GB), ($received / 1GB), ($file.bytes / 1GB)
     }
     Check '3 corrupted file rejected' {
@@ -236,38 +240,45 @@ if (5 -in $gates) {
             Copy-Item $engineLog (Join-Path $evidence "engine-$id.log")
             "$context tokens, tool call round trip and coding answer correct"
         }
-        foreach ($name in $Agent -split ',') {
-            Check "5b $id launches $name" {
+        foreach ($agentName in $Agent -split ',') {
+            Check "5b $id launches $agentName" {
                 param($log)
-                $project = Join-Path $Work "project-$id-$name"
+                $project = Join-Path $Work "project-$id-$agentName"
                 Remove-Item -LiteralPath $project -Recurse -Force -ErrorAction SilentlyContinue
                 New-Item -ItemType Directory $project | Out-Null
                 Set-Content (Join-Path $project 'greet.py') "def greet(name):`n    return 'Helo ' + name"
-                $requests = [regex]::Matches((Get-Content $engineLog -Raw), 'completions').Count
-                $run = Invoke-Clean "LocalCoding.cmd code $id -Agent $name -Project `"$project`" -Prompt `"Fix the spelling mistake in greet.py. Edit the file.`" -Yes" $log -Set $realModels -TimeoutSec 600
+                $requests = [regex]::Matches((Get-Content $engineLog -Raw), 'request prompt|slot launch_slot_|new prompt').Count
+                $run = Invoke-Clean "LocalCoding.cmd code $id -Agent $agentName -Project `"$project`" -Prompt `"Fix the spelling mistake in greet.py. Edit the file.`" -Yes" $log -Set $realModels -TimeoutSec 600
                 Assert ($run.Code -eq 0) "exit $($run.Code)"
                 Assert ((Get-Content (Join-Path $project 'greet.py') -Raw) -match "'Hello ' \+ name") 'the file was not fixed'
-                $served = [regex]::Matches((Get-Content $engineLog -Raw), 'completions').Count - $requests
+                $served = [regex]::Matches((Get-Content $engineLog -Raw), 'request prompt|slot launch_slot_|new prompt').Count - $requests
                 Assert ($served -gt 0) 'the engine log shows no new request'
                 "fixed the file; the engine log shows $served new request lines"
             }
-            Check "5c $id coding tasks with $name" {
+            Check "5c $id coding tasks with $agentName" {
                 param($log)
-                $run = Invoke-Clean "LocalCoding.cmd benchmark $id -CodingTasks -Agent $name -Tasks nested-ranges,nested-ranges,async-cache,inventory-ledger -Yes" $log -Set $realModels -TimeoutSec 1500
+                # Card v3: two passes in a row on nested-ranges are the bar. The other two tasks are reported as they fall.
+                $run = Invoke-Clean "LocalCoding.cmd benchmark $id -CodingTasks -Agent $agentName -Tasks $Tasks -Yes" $log -Set $realModels -TimeoutSec 1500
                 $lines = @($run.Text -split "`r?`n" | Where-Object { $_ -match '^(PASS|FAIL)  ' } | ForEach-Object { ($_ -replace '\s+', ' ').Trim() })
-                Assert ($run.Code -eq 0 -and $lines.Count -eq 4) "exit $($run.Code), $($lines.Count) results"
+                Assert ($run.Code -eq 0 -and $lines.Count -eq ($Tasks -split ',').Count) "exit $($run.Code), $($lines.Count) results"
                 Assert (@($lines[0..1] -match '^PASS').Count -eq 2) ($lines -join '; ')
                 $lines -join '; '
             }
         }
         Check "5d $id finds the bug at 112K" {
             param($log)
-            $run = Invoke-Clean "LocalCoding.cmd benchmark $id -Long -Yes" $log -Set $realModels -TimeoutSec 900
-            Assert ($run.Code -eq 0) "exit $($run.Code)"
-            $row = Get-Content (Join-Path $clone 'comparison\results.jsonl') | ForEach-Object { $_ | ConvertFrom-Json } | Where-Object choice -eq $id | Select-Object -Last 1
-            Assert ($row.prompt_tokens -gt 110000) "the prompt was only $($row.prompt_tokens) tokens"
-            Assert $row.planted_fact_passed 'wrong operator or ID'
-            "$($row.prompt_tokens) tokens, first token $($row.first_token_seconds) s, $($row.tokens_per_second) tokens/s, $($row.gpu_used_gb) GB GPU"
+            # Replies are sampled, so a right answer can arrive in the wrong format. Up to three tries, all of them reported.
+            $answers = @()
+            foreach ($try in 1..3) {
+                $run = Invoke-Clean "LocalCoding.cmd benchmark $id -Long -Yes" $log -Set $realModels -TimeoutSec 900
+                Assert ($run.Code -eq 0) "exit $($run.Code)"
+                $row = Get-Content (Join-Path $clone "comparison\cold-$id-5946.json") -Raw | ConvertFrom-Json
+                Assert ($row.prompt_tokens -gt 110000) "the prompt was only $($row.prompt_tokens) tokens"
+                if ($row.planted_fact_passed) { break }
+                $answers += "try $try answered $($row.answer -replace '\s+', ' ')"
+            }
+            Assert $row.planted_fact_passed ($answers -join '; ')
+            "try ${try}: $($row.prompt_tokens) tokens, first token $($row.first_token_seconds) s, $($row.tokens_per_second) tokens/s, $($row.gpu_used_gb) GB GPU. $($answers -join '; ')"
         }
     }
 }

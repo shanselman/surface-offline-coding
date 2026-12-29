@@ -7,6 +7,8 @@ import tempfile
 import time
 
 ROOT = Path(__file__).resolve().parent
+# Version 3 added the last sentence of the nested-ranges prompt. Before that, models could fairly merge [1,8] with [9,9].
+PROMPTS = 3
 TASKS = [
     (
         "nested-ranges",
@@ -19,7 +21,8 @@ TASKS = [
   }, [])
 }
 """},
-        "Fix merge.mjs. Merge overlapping or touching inclusive ranges, sort by start, and never mutate or share array references with the input. Preserve empty-input behavior.",
+        "Fix merge.mjs. Merge overlapping or touching inclusive ranges, sort by start, and never mutate or share array references with the input. Preserve empty-input behavior. "
+        "Ranges touch only when they share an endpoint, so [1,8] and [9,9] stay separate.",
         """import {merge} from './merge.mjs';
 const src=[[9,10],[2,7],[3,4],[7,9],[-3,-1]];
 assert.deepEqual(merge(src),[[-3,-1],[2,10]]);
@@ -89,64 +92,57 @@ assert.equal(s.get('b'),3);
 ]
 
 
-# Thinking models such as Qwen4 can spend more than 4096 tokens reasoning before their first edit.
-def model_output_limit(model):
-    bundled = json.loads((ROOT / "opencode.json").read_text(encoding="utf-8-sig"))
-    for provider in bundled.get("provider", {}).values():
-        limit = provider.get("models", {}).get(model, {}).get("limit", {})
-        if "output" in limit:
-            return limit["output"]
-    return 4096
+# The caller (LocalCoding.ps1) sets the environment that points each agent at the local model.
+def command(agent, prompt):
+    if agent == "Copilot":
+        return [str(ROOT / "copilot" / "copilot.exe"), "--no-auto-update", "--no-custom-instructions", "--output-format", "json",
+                "--allow-tool", "write", "--deny-tool", "shell", "--no-ask-user", "-p", prompt]
+    return [str(ROOT / "opencode" / "opencode.exe"), "run", "--pure", "--format", "json",
+            "--model", "surface/" + os.environ["COPILOT_MODEL"], prompt]
 
 
 def main():
-    parser = argparse.ArgumentParser()
+    parser = argparse.ArgumentParser(description="Give a local model three small bugs to fix, then test its edits.")
     parser.add_argument("model")
-    parser.add_argument("endpoint")
-    parser.add_argument("--context", type=int, default=32768)
-    parser.add_argument("--output", type=int,
-                        help="output token limit; defaults to the model's limit in opencode.json, else 4096")
+    parser.add_argument("--agent", choices=["OpenCode", "Copilot"], default="OpenCode")
+    parser.add_argument("--tasks", nargs="+", choices=[task[0] for task in TASKS], default=[task[0] for task in TASKS])
+    parser.add_argument("--timeout", type=int, default=240)
     args = parser.parse_args()
-    output = ROOT / "comparison" / args.model
+    if "OPENCODE_CONFIG_CONTENT" not in os.environ:
+        parser.exit(2, "Start this with: LocalCoding.cmd benchmark <id> -CodingTasks\n")
+    output = ROOT / "comparison" / f"{args.model}-{args.agent}"
     output.mkdir(parents=True, exist_ok=True)
-    config = json.loads((ROOT / "opencode.lan.json").read_text(encoding="utf-8-sig"))
-    alias = f"surface/{args.model}"
-    config["model"] = config["small_model"] = alias
-    config["provider"]["surface"]["options"]["baseURL"] = args.endpoint
-    models = config["provider"]["surface"]["models"]
-    models[args.model] = models.pop("qwen3-coder-next")
-    models[args.model]["limit"]["context"] = args.context
-    models[args.model]["limit"]["output"] = args.output or model_output_limit(args.model)
-    config_path = output / "config.json"
-    config_path.write_text(json.dumps(config), encoding="utf-8")
-    env = dict(os.environ, OPENCODE_CONFIG=str(config_path), OPENCODE_DISABLE_MODELS_FETCH="1",
-               OPENCODE_DISABLE_AUTOUPDATE="1", OPENCODE_DISABLE_LSP_DOWNLOAD="1")
-    for name, files, prompt, tests in TASKS:
-        # Outside the checkout, so OpenCode doesn't merge the repo's opencode.json (port 9931) over this config.
-        with tempfile.TemporaryDirectory(prefix=f"{name}-") as directory:
+    config = json.loads(os.environ["OPENCODE_CONFIG_CONTENT"])
+    config["permission"]["bash"] = "deny"
+    env = dict(os.environ, OPENCODE_CONFIG_CONTENT=json.dumps(config))
+    tasks = {task[0]: task for task in TASKS}
+    for name, files, prompt, tests in (tasks[name] for name in args.tasks):
+        # Outside the checkout, so the agents don't read this repository's files or instructions.
+        with tempfile.TemporaryDirectory(prefix=f"{name}-", ignore_cleanup_errors=True) as directory:
             project = Path(directory)
             for file, contents in files.items():
                 (project / file).write_text(contents, encoding="utf-8")
             started = time.monotonic()
             with (output / f"{name}.jsonl").open("w", encoding="utf-8") as log:
                 try:
-                    run = subprocess.run(
-                        [str(ROOT / "opencode" / "opencode.exe"), "run", "--pure",
-                         "--format", "json", "--model", alias, prompt + " Edit the project files."],
-                        cwd=project, env=env, stdout=log, stderr=subprocess.STDOUT, timeout=240)
+                    run = subprocess.run(command(args.agent, prompt + " Edit the project files."), cwd=project, env=env,
+                                         stdin=subprocess.DEVNULL, stdout=log, stderr=subprocess.STDOUT, timeout=args.timeout)
                     code = run.returncode
                 except subprocess.TimeoutExpired:
                     code = 124
             elapsed = time.monotonic() - started
             test = project / "verify.mjs"
             test.write_text("import assert from 'node:assert/strict';\n" + tests, encoding="utf-8")
-            result = subprocess.run(["node.exe", str(test)], cwd=project, capture_output=True,
-                                    text=True, timeout=10)
-            record = dict(task=name, passed=code == 0 and result.returncode == 0,
-                          seconds=round(elapsed, 2), agent_exit=code, test_exit=result.returncode,
-                          test_error=result.stderr)
-            (output / f"{name}.result.json").write_text(json.dumps(record, indent=2), encoding="utf-8")
-            print(json.dumps(record), flush=True)
+            # OpenCode contains the Bun JavaScript runtime, so this needs no Node.js.
+            result = subprocess.run([str(ROOT / "opencode" / "opencode.exe"), "run", str(test)], cwd=project,
+                                    env=dict(os.environ, BUN_BE_BUN="1"), capture_output=True, text=True, timeout=30)
+            record = dict(prompts=PROMPTS, model=args.model, agent=args.agent, task=name, passed=code == 0 and result.returncode == 0,
+                          seconds=round(elapsed, 1), agent_exit=code, test_exit=result.returncode, test_error=result.stderr[-2000:])
+            with (ROOT / "comparison" / "coding.jsonl").open("a", encoding="utf-8") as out:
+                out.write(json.dumps(record) + "\n")
+            why = "" if record["passed"] else " (time limit)" if code == 124 else " (the edit fails its tests)" if result.returncode else f" (agent exit {code})"
+            print(f"{'PASS' if record['passed'] else 'FAIL'}  {args.agent:9} {name:17} {elapsed:6.1f} s{why}", flush=True)
+    print("Details are in " + str(output))
 
 
 if __name__ == "__main__":
