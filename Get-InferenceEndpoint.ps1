@@ -1,8 +1,20 @@
-param([string]$RegisterInterface)
-$program = Join-Path $PSScriptRoot 'cuda\llama-server.exe'
+param(
+    [string]$RegisterInterface,
+    [ValidateSet('llama.cpp', 'Basalt')][string]$Engine = 'llama.cpp'
+)
+$port = '9931'
+$program = $owner = Join-Path $PSScriptRoot 'cuda\llama-server.exe'
+if ($Engine -eq 'Basalt') {
+    $port = '9932'
+    $owner = Join-Path $PSScriptRoot 'basalt'  # names the rule, so a Python update replaces it
+    # Basalt's server is a Python program. The firewall sees the real folder, not the version link that uv creates.
+    $python = Join-Path $PSScriptRoot 'tools\python\cpython-3.13-windows-aarch64-none'
+    $target = @((Get-Item -LiteralPath $python -ErrorAction SilentlyContinue).Target)[0]
+    $program = Join-Path $(if ($target) { $target } else { $python }) 'python.exe'
+}
 $hash = [Security.Cryptography.SHA256]::Create()
 try {
-    $bytes = [Text.Encoding]::UTF8.GetBytes($program.ToLowerInvariant())
+    $bytes = [Text.Encoding]::UTF8.GetBytes($owner.ToLowerInvariant())
     $id = [BitConverter]::ToString($hash.ComputeHash($bytes)).Replace('-', '').Substring(0, 16)
 } finally {
     $hash.Dispose()
@@ -11,7 +23,7 @@ $ruleName = "SurfaceOfflineInference-$id"
 $storageFile = Join-Path $PSScriptRoot 'storage.json'
 if (Test-Path -LiteralPath $storageFile) {
     $storage = Get-Content -LiteralPath $storageFile -Raw | ConvertFrom-Json
-    if ($storage.LanRuleName) { $ruleName = $storage.LanRuleName }
+    if ($storage.LanRuleName -and $Engine -eq 'llama.cpp') { $ruleName = $storage.LanRuleName }
 }
 $fallback = @{Address='127.0.0.1'; BindAddress='127.0.0.1'; Addresses=@(); Program=$program; RuleName=$ruleName}
 $file = Join-Path $PSScriptRoot 'lan-network.json'
@@ -23,7 +35,7 @@ if ($RegisterInterface) {
         Where-Object { $_.PrefixLength -eq 24 -and $_.AddressState -eq 'Preferred' -and $_.IPAddress -notlike '169.254.*' } |
         Select-Object -First 1
     if (!$ip) { return $fallback }
-    return @{Address=$ip.IPAddress; Program=$program; RuleName=$ruleName; Subnet=($ip.IPAddress -replace '\.\d+$', '.0/24')}
+    return @{Address=$ip.IPAddress; Program=$program; Port=$port; RuleName=$ruleName; Subnet=($ip.IPAddress -replace '\.\d+$', '.0/24')}
 }
 if (!(Test-Path -LiteralPath $file)) { return $fallback }
 $subnet = (Get-Content -LiteralPath $file -Raw | ConvertFrom-Json).Subnet
@@ -39,7 +51,7 @@ $addresses = $rule | Get-NetFirewallAddressFilter
 $app = $rule | Get-NetFirewallApplicationFilter
 $interfaces = $rule | Get-NetFirewallInterfaceFilter
 $mask = $subnet.Replace('/24','/255.255.255.0')
-if ($ports.LocalPort -ne '9931' -or $ports.Protocol -ne 'TCP' -or $app.Program -ne $program -or
+if ($ports.LocalPort -ne $port -or $ports.Protocol -ne 'TCP' -or $app.Program -ne $program -or
     $interfaces.InterfaceAlias -ne 'Any' -or
     $addresses.LocalAddress.Count -ne 1 -or $addresses.RemoteAddress.Count -ne 1 -or
     $addresses.LocalAddress -notin @($subnet,$mask) -or $addresses.RemoteAddress -notin @($subnet,$mask)) {

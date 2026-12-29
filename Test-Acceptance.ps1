@@ -3,7 +3,7 @@
 #   pwsh -File .\Test-Acceptance.ps1 -Gate 1,2,4
 # The work folder has a space on purpose, and is outside %TEMP% because Windows can clean that during a long run.
 param(
-    [string]$Gate = '1,2,3,4,5,6,7,8',
+    [string]$Gate = '1,2,3,4,5,6,7,8,9',
     [string]$Work = "$env:LOCALAPPDATA\localcoding acceptance",
     [string]$Models = "$env:USERPROFILE\LocalModels\localcoding",
     [string]$Choice = 'basalt-qwen4,basalt-qwen4-small,basalt-flash,llama-qwen4,llama-flash',
@@ -405,6 +405,84 @@ if (8 -in $gates) {
         $reference = '--ctx-size 131072 --parallel 1 --flash-attn on --n-gpu-layers 999 --batch-size 2048 --ubatch-size 512 --override-tensor per_layer_token_embd=CPU --lazy-mode on --temp 1.0 --top-p 0.95 --top-k 20 --min-p 0 --presence-penalty 0 --repeat-penalty 1.0 --spec-type draft-mtp --spec-draft-n-max 3'
         Assert ($command -like "*$reference*") 'the llama.cpp arguments differ from the house server'
         'same port, model and arguments as before'
+    }
+}
+
+if (9 -in $gates) {
+    # Simulated firewall and network answers, seen by the scripts instead of the real cmdlets. Nothing on this PC changes.
+    $simulation = @'
+param([string]$Root, [string]$Case, [string]$Engine)
+$program = (& "$Root\Get-InferenceEndpoint.ps1" -Engine $Engine).Program
+$port = if ($Engine -eq 'Basalt') { '9932' } else { '9931' }
+$net = '10.20.30.0/24'
+function Get-NetConnectionProfile { [pscustomobject]@{ InterfaceIndex = 7; NetworkCategory = 'Private' } }
+function Get-NetIPAddress { [pscustomobject]@{ InterfaceIndex = 7; IPAddress = '10.20.30.40'; PrefixLength = 24; AddressState = 'Preferred' } }
+function Get-NetFirewallProfile { 'Domain', 'Private', 'Public' | ForEach-Object { [pscustomobject]@{ Name = $_; Enabled = $(if ($Case -eq 'firewall off' -and $_ -eq 'Private') { 'False' } else { 'True' }); DefaultInboundAction = 'Block' } } }
+function Get-NetFirewallRule { if ($Case -notin 'no rule', 'register') { [pscustomobject]@{ Enabled = 'True'; Profile = $(if ($Case -eq 'any profile') { 'Any' } else { 'Private' }); Action = 'Allow'; Direction = 'Inbound'; EdgeTraversalPolicy = 'Block' } } }
+function Get-NetFirewallPortFilter { [pscustomobject]@{ LocalPort = $(if ($Case -eq 'other port') { '80' } else { $port }); Protocol = 'TCP' } }
+function Get-NetFirewallAddressFilter { [pscustomobject]@{ LocalAddress = @($net); RemoteAddress = @($(if ($Case -eq 'any address') { 'Any' } else { $net })) } }
+function Get-NetFirewallApplicationFilter { [pscustomobject]@{ Program = $(if ($Case -eq 'other program') { 'C:\other.exe' } else { $program }) } }
+function Get-NetFirewallInterfaceFilter { [pscustomobject]@{ InterfaceAlias = 'Any' } }
+function Remove-NetFirewallRule { throw 'must not remove a rule' }
+function New-NetFirewallRule { param($Name, $DisplayName, $Direction, $Action, $Enabled, $Profile, $Protocol, $LocalPort, $LocalAddress, $RemoteAddress, $Program, $EdgeTraversalPolicy)
+    Write-Host "RULE $LocalPort $Profile $LocalAddress $RemoteAddress $EdgeTraversalPolicy $Program" }
+if ($Case -eq 'register') { & "$Root\Enable-LanFirewall.ps1" -InterfaceAlias 'Test' }
+else { $end = & "$Root\Get-InferenceEndpoint.ps1" -Engine $Engine; "BIND $($end.BindAddress) $($end.Addresses -join ',')" }
+'@
+    $simulator = Join-Path $Work 'simulate-network.ps1'; Set-Content $simulator $simulation
+    $lanFile = Join-Path $clone 'lan-network.json'
+    function Invoke-Simulation([string]$Case, [string]$Engine, [string]$Log) {
+        $text = & powershell.exe -NoProfile -ExecutionPolicy Bypass -File $simulator -Root $clone -Case $Case -Engine $Engine 2>&1 | ForEach-Object { "$_" }
+        "$Case / ${Engine}: $($text -join ' | ')" | Add-Content $Log
+        return $text -join "`n"
+    }
+    Check '9 home network needs an approved rule' {
+        param($log)
+        Remove-Item $lanFile -ErrorAction SilentlyContinue
+        foreach ($engine in 'llama.cpp', 'Basalt') { Assert ((Invoke-Simulation 'approved' $engine $log) -match 'BIND 127\.0\.0\.1') "$engine left this PC without lan-network.json" }
+        Set-Content $lanFile '{"Subnet":"10.20.30.0/24"}'
+        try {
+            foreach ($engine in 'llama.cpp', 'Basalt') {
+                Assert ((Invoke-Simulation 'approved' $engine $log) -match 'BIND 0\.0\.0\.0 10\.20\.30\.40') "$engine ignored an approved rule"
+                foreach ($case in 'no rule', 'firewall off', 'any profile', 'other port', 'any address', 'other program') {
+                    Assert ((Invoke-Simulation $case $engine $log) -match 'BIND 127\.0\.0\.1') "$engine was open to the network with: $case"
+                }
+            }
+        } finally { Remove-Item $lanFile }
+        'both engines: this PC only by default and for 6 kinds of missing or wrong protection; the network only with the exact rule'
+    }
+    Check '9 one command approves both engines' {
+        param($log)
+        try { $text = Invoke-Simulation 'register' 'llama.cpp' $log } finally { Remove-Item $lanFile -ErrorAction SilentlyContinue }
+        $rules = @($text -split "`n" | Where-Object { $_ -match '^RULE' })
+        Assert ($rules.Count -eq 2) "$($rules.Count) rules"
+        Assert ($rules[0] -match '^RULE 9931 Private 10\.20\.30\.0/24 10\.20\.30\.0/24 Block .*\\cuda\\llama-server\.exe$') $rules[0]
+        Assert ($rules[1] -match '^RULE 9932 Private 10\.20\.30\.0/24 10\.20\.30\.0/24 Block .*\\tools\\python\\cpython-3\.13\.\d+[^\\]*\\python\.exe$') $rules[1]
+        'ports 9931 and 9932, Private profile, /24 only, each limited to its own program'
+    }
+    Check '9 Basalt controls stay on this PC' {
+        param($log)
+        # The launcher's own options, with Basalt's mock engine and spare loopback ports, so no GPU and no open port.
+        Assert ((Get-Content (Join-Path $clone 'LocalCoding.ps1') -Raw).Contains('if ($shared) { $access += ''--web-host'', ''127.0.0.1'', ''--web-port'', "$basaltPagePort" }')) 'the launcher no longer keeps the page on this PC'
+        $basalt = Join-Path $clone 'basalt\basalt-v0.11.0-windows-arm64\bin\basalt.exe'
+        $null = Start-Process $basalt -ArgumentList 'serve --mock-engine --host 127.0.0.1 --port 19932 --web-host 127.0.0.1 --web-port 19933' -WindowStyle Hidden -PassThru -RedirectStandardOutput "$log.server" -RedirectStandardError "$log.server.err"
+        try {
+            $deadline = (Get-Date).AddSeconds(30); $up = $false
+            while (!$up -and (Get-Date) -lt $deadline) { Start-Sleep 1; try { $up = [bool](Invoke-RestMethod http://127.0.0.1:19932/health -TimeoutSec 2) } catch { } }
+            Assert $up 'the mock server did not start'
+            function Get-Code([string]$Method, [string]$Path) {
+                $options = @('-s', '-o', 'NUL', '-m', '5', '-w', '%{http_code}', '-X', $Method, '-H', 'Content-Type: application/json')
+                if ($Method -eq 'POST') { $options += '-d', '{"messages":[{"role":"user","content":"hi"}],"max_tokens":4}' }
+                $code = & curl.exe @options "http://127.0.0.1:19932$Path"
+                "$Method $Path $code" | Add-Content $log
+                return $code
+            }
+            $private = @('/', '/status', '/api-monitor', '/api/monitor', '/api/logs', '/api/state/stream', '/api/salty/config' | ForEach-Object { "GET $_" }) +
+                @('/unload', '/v1/unload', '/load', '/pause', '/sleep', '/v1/vram', '/v1/cache/clear', '/v1/trace', '/api/config/read', '/api/config/save', '/api/salty/save' | ForEach-Object { "POST $_" })
+            foreach ($route in $private) { $method, $path = $route -split ' '; $code = Get-Code $method $path; Assert ($code -eq '404') "$route answered $code on the network port" }
+            foreach ($route in 'POST /v1/chat/completions', 'GET /v1/models', 'GET /props', 'GET /health') { $method, $path = $route -split ' '; Assert ((Get-Code $method $path) -eq '200') "$route does not work" }
+            "$($private.Count) page and control routes answer 404 on the network port; the model API works"
+        } finally { Get-EngineProcess | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue } }
     }
 }
 

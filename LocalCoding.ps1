@@ -43,6 +43,7 @@ $uv = Join-Path $tools 'uv\uv.exe'
 $basaltHome = Join-Path $root 'basalt\basalt-v0.11.0-windows-arm64'
 $catalog = Get-Content -LiteralPath (Join-Path $root 'catalog.json') -Raw | ConvertFrom-Json
 $ports = @{ 'llama.cpp' = 9931; 'Basalt' = 9932 }
+$basaltPagePort = 9933  # only while Basalt also serves the home network
 
 # Always a string: with no input, Read-Host returns nothing, and 'nothing -notmatch y' would count as a yes.
 function Read-Answer([string]$Question) { return "$(Read-Host $Question)".Trim() }
@@ -378,18 +379,24 @@ function Start-Engine($Entry, $PC) {
     $log = Join-Path $logs "$($Entry.engine).log"
     Remove-Item -LiteralPath $log -ErrorAction SilentlyContinue
     $env:PATH = "$root\cuda;$env:PATH"
-    $lines = @("Loading $($Entry.model) with $($context)K context. This takes up to a minute.", "Chat in a browser: http://127.0.0.1:$port/")
+    $endpoint = & "$root\Get-InferenceEndpoint.ps1" -Engine $Entry.engine
+    $shared = $endpoint.BindAddress -ne '127.0.0.1'
+    $page = if ($shared -and $Entry.engine -eq 'Basalt') { $basaltPagePort } else { $port }
+    $lines = @("Loading $($Entry.model) with $($context)K context. This takes up to a minute.", "Chat in a browser: http://127.0.0.1:$page/")
+    if (!$shared) { $lines += 'Only this PC can use it. For your home network, see the README.' }
     if ($Entry.engine -eq 'Basalt') {
         Assert-Arm64 "$basaltHome\bin\basalt.exe"
+        # Basalt's page can read its logs, change its settings and unload the model without a password, so the network gets the model API only.
+        $access = @('--host', $endpoint.BindAddress)
+        if ($shared) { $access += '--web-host', '127.0.0.1', '--web-port', "$basaltPagePort" }
+        $lines += $endpoint.Addresses | ForEach-Object { "Model API from your network: http://${_}:$port/v1" }
         $lines + 'Keep this window open. Press Ctrl+C to stop the model.' | Write-Host
         $env:PYTHONUNBUFFERED = '1'
         $ErrorActionPreference = 'Continue'  # it logs to stderr, which Windows PowerShell would treat as failure
         & "$basaltHome\bin\basalt.exe" serve --model $files[0] --alias $Entry.alias --gpu 0 --kv int8 --max-context ($context * 1024) --max-running 1 `
-            --request-lines --host 127.0.0.1 --port $port 2>&1 | ForEach-Object { "$_" } | Tee-Object -FilePath $log
+            --request-lines @access --port $port 2>&1 | ForEach-Object { "$_" } | Tee-Object -FilePath $log
     } else {
-        $endpoint = & "$root\Get-InferenceEndpoint.ps1"
         Assert-Arm64 $endpoint.Program
-        if ($endpoint.BindAddress -eq '127.0.0.1') { $lines += 'Only this PC can use it. For your home network, see the README.' }
         $lines += $endpoint.Addresses | ForEach-Object { "Chat from your network: http://${_}:$port/" }
         $lines + 'Keep this window open. Press Ctrl+C to stop the model.' | Write-Host
         $arguments = @($Entry.args | ForEach-Object { if ($_ -match '^\{(\d+)\}$') { $files[[int]$Matches[1]] } else { $_ } })

@@ -34,7 +34,7 @@ This is the table on a 128 GB Surface that gives 80 GB to the GPU. Yours shows w
 
 - **Start with Qwen4 on Basalt.** It starts replying soonest and needs the least memory of the full-size choices.
 - **Flash Next** is a larger model. Try it when Qwen4 gets something wrong.
-- **llama.cpp** is slower, but it can serve other devices on your home network, and its Qwen4 goes up to 512K of context.
+- **llama.cpp** is slower, but its Qwen4 goes up to 512K of context and other devices at home can use its chat page.
 
 ### 256K of context
 
@@ -121,18 +121,29 @@ Everything in the menu is also a command. Open PowerShell in the `localcoding` f
 
 ## Use it from other devices at home
 
-This works with llama.cpp only. Start `llama-qwen4` or `llama-flash` once to install it, connect to your home network, and run this from an administrator PowerShell in the `localcoding` folder, with your adapter's name:
+A fresh install answers this PC only. To let your home network in, set up a model first, connect to that network, and run this once from an administrator PowerShell in the `localcoding` folder, with your adapter's name:
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File .\Enable-LanFirewall.ps1 -InterfaceAlias 'Wi-Fi'
 ```
 
-If Windows marks your home network Public, add `-TrustProfileName <exact network name>` to mark it Private first. The rule allows port 9931 from that network only, and is saved in `lan-network.json`. The next start prints the address to use from other devices. The connection is plain HTTP with no password, so don't forward the port on your router. Without the rule, llama.cpp answers this PC only.
+If Windows marks your home network Public, add `-TrustProfileName <exact network name>` to mark it Private first. Then restart the model. It prints the address to use from other devices.
 
-`Start Qwen4.cmd` starts Qwen4 on llama.cpp directly and asks for a context size, for a machine that serves the house. To remove the rule, from the same kind of window:
+**There is no password.** Anyone on that network can use the model, and the connection is plain HTTP. Don't forward these ports on your router.
+
+| Engine | Port | What other devices get |
+| --- | ---: | --- |
+| Basalt | 9932 | The model API, for agents and apps. No chat page. |
+| llama.cpp | 9931 | The model API and its chat page. |
+
+Basalt's own page can show recent prompts and replies, change settings and unload the model, so while the network can use the model, that page moves to `http://127.0.0.1:9933/`, on this PC only.
+
+The command adds one firewall rule for each engine you have set up. Each allows only that engine's program and port, only from your network's own addresses, and only while Windows calls the network Private. Basalt's server is a Python program, so its rule names the copy of Python in this folder. If you add Basalt later, or updating this folder changes that Python, run the command again. Without a matching rule, the model answers this PC only.
+
+`Start Qwen4.cmd` starts Qwen4 on llama.cpp directly and asks for a context size. To remove the rules, from the same kind of window:
 
 ```powershell
-powershell -ExecutionPolicy Bypass -Command "Remove-NetFirewallRule -Name (& .\Get-InferenceEndpoint.ps1).RuleName"
+powershell -ExecutionPolicy Bypass -Command "Remove-NetFirewallRule -Name (& .\Get-InferenceEndpoint.ps1).RuleName, (& .\Get-InferenceEndpoint.ps1 -Engine Basalt).RuleName"
 ```
 
 ## What's not here
