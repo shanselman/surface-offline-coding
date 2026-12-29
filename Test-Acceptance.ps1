@@ -3,7 +3,7 @@
 #   pwsh -File .\Test-Acceptance.ps1 -Gate 1,2,4
 # The work folder has a space on purpose, and is outside %TEMP% because Windows can clean that during a long run.
 param(
-    [string]$Gate = '1,2,3,4,5,6,7,8,9',
+    [string]$Gate = '1,2,3,4,5,6,7,8,9,10',
     [string]$Work = "$env:LOCALAPPDATA\localcoding acceptance",
     [string]$Models = "$env:USERPROFILE\LocalModels\localcoding",
     [string]$Choice = 'basalt-qwen4,basalt-qwen4-small,basalt-flash,llama-qwen4,llama-flash',
@@ -502,6 +502,67 @@ else { $end = & "$Root\Get-InferenceEndpoint.ps1" -Engine $Engine; "BIND $($end.
             foreach ($route in 'POST /v1/chat/completions', 'GET /v1/models', 'GET /props', 'GET /health') { $method, $path = $route -split ' '; Assert ((Get-Code $method $path) -eq '200') "$route does not work" }
             "$($private.Count) page and control routes answer 404 on the network port; the model API works"
         } finally { Get-EngineProcess | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue } }
+    }
+}
+
+if (10 -in $gates) {
+    # On first use OpenCode unpacks its search tool, ripgrep, with Windows PowerShell. No model: a scripted server asks for one file search.
+    # The clone gets a spare port for this, so it never talks to a real server on 9931 or 9932.
+    $starts = [ordered]@{
+        'PowerShell 7' = "`"$((Get-Process -Id $PID).Path)`" -NoProfile -Command `"& '.\LocalCoding.cmd' {0}; exit `$LASTEXITCODE`""
+        'Windows PowerShell' = "powershell.exe -NoProfile -Command `"& '.\LocalCoding.cmd' {0}; exit `$LASTEXITCODE`""
+        'a double-click' = '.\LocalCoding.cmd {0}'
+    }
+    foreach ($start in $starts.Keys) {
+        Check "10 OpenCode can search files, started from $start" {
+            param($log)
+            Remove-Item $log -ErrorAction SilentlyContinue
+            $profileDir = Join-Path $Work 'search profile'; $project = Join-Path $profileDir 'project'
+            if (Test-Path $profileDir) { Remove-Item -LiteralPath $profileDir -Recurse -Force }
+            New-Item -ItemType Directory -Force $project | Out-Null
+            'x' | Set-Content (Join-Path $project 'needle-417.txt')
+            $launcher = Join-Path $clone 'LocalCoding.ps1'; $original = [IO.File]::ReadAllText($launcher)
+            $portsLine = '$ports = @{ ''llama.cpp'' = 9931; ''Basalt'' = 9932 }'
+            Assert ($original.Contains($portsLine)) 'the ports line in LocalCoding.ps1 changed; update this gate'
+            $server = [Net.HttpListener]::new(); $server.Prefixes.Add('http://127.0.0.1:19931/'); $server.Start()
+            $found = [Collections.Concurrent.ConcurrentQueue[string]]::new()
+            $job = Start-ThreadJob -ArgumentList $server, $found, (Get-Catalog).choices[0].alias {
+                param($server, $found, $alias)
+                while ($server.IsListening) {
+                    try { $context = $server.GetContext() } catch { break }
+                    $body = [IO.StreamReader]::new($context.Request.InputStream).ReadToEnd(); $type = 'application/json'
+                    $reply = switch ($context.Request.Url.AbsolutePath) {
+                        '/health' { '{"status":"ok"}' }
+                        '/v1/models' { "{`"data`":[{`"id`":`"$alias`"}]}" }
+                        '/props' { '{"default_generation_settings":{"n_ctx":131072}}' }
+                        default {
+                            $type = 'text/event-stream'; $ask = $body | ConvertFrom-Json
+                            $results = @($ask.messages | Where-Object role -eq 'tool')
+                            $results | ForEach-Object { $found.Enqueue(($_.content | ConvertTo-Json -Compress -Depth 5)) }
+                            $delta = if ($ask.tools -and !$results) { @{ role = 'assistant'; tool_calls = @(@{ index = 0; id = 'call_1'; type = 'function'; 'function' = @{ name = 'glob'; arguments = '{"pattern":"**/*.txt"}' } }) } }
+                                else { @{ role = 'assistant'; content = 'Done.' } }
+                            $end = if ($delta.tool_calls) { 'tool_calls' } else { 'stop' }
+                            ($delta, $end), (@{}, $end) | ForEach-Object -Begin { $n = 0 } -Process {
+                                $n++; 'data: ' + (@{ id = 'x'; object = 'chat.completion.chunk'; created = 1; model = $alias; choices = @(@{ index = 0; delta = $_[0]; finish_reason = $(if ($n -eq 2) { $end }) }) } | ConvertTo-Json -Compress -Depth 9) + "`n`n"
+                            } -End { "data: [DONE]`n`n" }
+                        }
+                    }
+                    $bytes = [Text.Encoding]::UTF8.GetBytes(-join $reply)
+                    $context.Response.ContentType = $type
+                    try { $context.Response.OutputStream.Write($bytes, 0, $bytes.Length); $context.Response.Close() } catch { }
+                }
+            }
+            try {
+                [IO.File]::WriteAllText($launcher, $original.Replace($portsLine, '$ports = @{ ''llama.cpp'' = 19931 }'))
+                $run = Invoke-Clean ($starts[$start] -f "code -Agent OpenCode -Project '$project' -Prompt 'Find the text file.'".Replace("'", $(if ($start -eq 'a double-click') { '"' } else { "'" }))) $log
+            } finally { [IO.File]::WriteAllText($launcher, $original); $server.Close(); $job | Remove-Job -Force }
+            $answers = @($found.ToArray()); "search results sent back: $($answers -join ' | ')" | Add-Content $log
+            Assert ($answers.Count) "OpenCode never searched; exit $($run.Code)"
+            Assert ($answers[0] -match 'needle-417\.txt') "the search failed: $($answers[0])"
+            Assert ($run.Code -eq 0) "exit $($run.Code)"
+            Assert (Get-ChildItem $profileDir -Recurse -Force -Filter rg.exe) 'ripgrep was not unpacked in the new profile, so this proved nothing'
+            'ripgrep unpacked into a new profile and the search found the file'
+        }
     }
 }
 

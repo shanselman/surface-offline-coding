@@ -36,6 +36,8 @@ if (!$PSScriptRoot) {
 
 $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
+# Started from PowerShell 7, its module folders break the Windows PowerShell that OpenCode uses to unpack its search tool.
+if ($env:PSModulePath -like "*$env:ProgramFiles\PowerShell\Modules*") { $env:PSModulePath = [Environment]::GetEnvironmentVariable('PSModulePath', 'Machine') }
 $root = $PSScriptRoot
 $logs = Join-Path $root 'logs'
 $tools = Join-Path $root 'tools'
