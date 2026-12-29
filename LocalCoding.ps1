@@ -42,7 +42,7 @@ $root = $PSScriptRoot
 $logs = Join-Path $root 'logs'
 $tools = Join-Path $root 'tools'
 $uv = Join-Path $tools 'uv\uv.exe'
-$basaltHome = Join-Path $root 'basalt\basalt-v0.11.0-windows-arm64'
+$basaltHome = Join-Path $root 'basalt'
 $catalog = Get-Content -LiteralPath (Join-Path $root 'catalog.json') -Raw | ConvertFrom-Json
 $ports = @{ 'llama.cpp' = 9931; 'Basalt' = 9932 }
 $basaltPagePort = 9933  # only while Basalt also serves the home network
@@ -173,7 +173,7 @@ function Show-Table($PC, $Rows) {
         Write-Host 'No coding model here fits this PC. Each needs more GPU memory than Windows gives the GPU now.'
         Write-Host 'On RTX Spark, that share can be changed in the NVIDIA Control Panel; Windows then has less memory for everything else.'
     }
-    Write-Host '* Measured on a 128 GB Surface with 80 GB for the GPU. First word: the wait before a reply to a new 32K-token prompt.'
+    Write-Host '* Measured on a 128 GB Surface. First word: the wait before a reply to a new 32K-token prompt.'
     Write-Host '  Coding: small bug fixes that passed their tests, OpenCode and Copilot together. Other Surface sizes will differ.'
 }
 
@@ -212,7 +212,17 @@ function Install-Runtime($Runtime) {
         if ($LASTEXITCODE) { throw "Could not download $($Runtime.id). Check the internet connection and run this again." }
         if ((Get-Sha256 $zip) -ne $Runtime.sha256) { Remove-Item -LiteralPath $zip; throw "The $($Runtime.id) download is damaged and was deleted. Run this again." }
     }
-    tar.exe -xf $zip -C $folder.FullName
+    $strip = @()
+    if ($Runtime.for -eq 'Basalt') {
+        # Its zip has everything in one folder named after the version. Unpack without that folder, in place of any older version.
+        $strip = '--strip-components', '1'
+        if (Get-ChildItem -LiteralPath $folder.FullName -Force) {
+            Write-Host "Replacing the Basalt in $($folder.FullName) with version $($Runtime.version). Models stay as they are."
+            $null = Stop-Engine
+            try { Get-ChildItem -LiteralPath $folder.FullName -Force | Remove-Item -Recurse -Force } catch { throw "Could not remove the older Basalt. Close anything using $($folder.FullName) and run this again." }
+        }
+    }
+    tar.exe -xf $zip -C $folder.FullName @strip
     if ($LASTEXITCODE) { throw "Could not unpack $($Runtime.id). Close anything using $($folder.FullName) and run this again." }
     Assert-Arm64 (Join-Path $folder.FullName $Runtime.exe)
     New-Item -ItemType File -Force (Get-RuntimeMarker $Runtime) | Out-Null

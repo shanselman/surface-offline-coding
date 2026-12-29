@@ -127,6 +127,20 @@ if (1 -in $gates) {
         foreach ($file in 'cuda\llama-server.exe', 'opencode\opencode.exe', 'copilot\copilot.exe') { Assert (Test-Path (Join-Path $clone $file)) "missing $file" }
         'engines, Python and both agents installed without git, gh, pwsh, python, uv, node or hf on PATH'
     }
+    Check '1 replaces an older Basalt' {
+        param($log)
+        # The layout of the first releases of this repository: a folder and a marker named after the version.
+        $folder = Join-Path $clone 'basalt'; $old = Join-Path $folder 'basalt-v0.0.1-windows-arm64'
+        New-Item -ItemType Directory -Force "$old\bin", "$old\.venv" | Out-Null
+        Copy-Item "$folder\bin\basalt.exe" "$old\bin"; Get-ChildItem $folder -Force -File -Filter '.basalt*.ok' | Rename-Item -NewName '.basalt-v0.0.1-windows-arm64.zip.ok'
+        $python = (Get-ChildItem "$clone\tools\python" -Recurse -Filter python.exe | Where-Object FullName -notmatch '\\Lib\\').FullName
+        $run = Invoke-Clean 'LocalCoding.cmd install basalt-qwen4 -Yes' $log -Set $realModels -TimeoutSec 1200
+        $found = @(Get-ChildItem $folder -Recurse -Force -Filter basalt.exe)
+        Assert ($run.Code -eq 0 -and $run.Text -match 'Replacing the Basalt' -and $run.Text -notmatch 'Downloading .*\.basalt') "exit $($run.Code)"
+        Assert ($found.Count -eq 1 -and !(Test-Path $old) -and (Test-Path "$folder\.venv\.ready")) "$($found.Count) engines left in $folder"
+        Assert ("$python" -eq "$((Get-ChildItem "$clone\tools\python" -Recurse -Filter python.exe | Where-Object FullName -notmatch '\\Lib\\').FullName)") 'the Python that the firewall rule names has moved'
+        'one engine left, models and Python untouched'
+    }
 }
 
 if (2 -in $gates) {
@@ -483,7 +497,7 @@ else { $end = & "$Root\Get-InferenceEndpoint.ps1" -Engine $Engine; "BIND $($end.
         param($log)
         # The launcher's own options, with Basalt's mock engine and spare loopback ports, so no GPU and no open port.
         Assert ((Get-Content (Join-Path $clone 'LocalCoding.ps1') -Raw).Contains('if ($split) { $access += ''--web-host'', ''127.0.0.1'', ''--web-port'', "$basaltPagePort" }')) 'the launcher no longer keeps the page on this PC'
-        $basalt = Join-Path $clone 'basalt\basalt-v0.11.0-windows-arm64\bin\basalt.exe'
+        $basalt = Join-Path $clone 'basalt\bin\basalt.exe'
         $null = Start-Process $basalt -ArgumentList 'serve --mock-engine --host 127.0.0.1 --port 19932 --web-host 127.0.0.1 --web-port 19933' -WindowStyle Hidden -PassThru -RedirectStandardOutput "$log.server" -RedirectStandardError "$log.server.err"
         try {
             $deadline = (Get-Date).AddSeconds(30); $up = $false

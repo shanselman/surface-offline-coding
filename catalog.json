@@ -26,12 +26,12 @@
   },
   {
    "id": "Basalt",
-   "version": "0.11.0",
-   "url": "https://github.com/jesdga95/basalt/releases/download/v0.11.0/basalt-v0.11.0-windows-arm64.zip",
-   "bytes": 104911489,
-   "sha256": "ea50cdd760b3433482ca5d22a0e5e05864d06523fc2e59cc18e4d6fd2f894dfc",
+   "version": "0.12.0",
+   "url": "https://github.com/jesdga95/basalt/releases/download/v0.12.0/basalt-v0.12.0-windows-arm64.zip",
+   "bytes": 80598407,
+   "sha256": "da57167f61ac09960415403832fba00fb7cae7e7e32e098903de5ccac2eb9bca",
    "folder": "basalt",
-   "exe": "basalt-v0.11.0-windows-arm64\\bin\\basalt.exe",
+   "exe": "bin\\basalt.exe",
    "check": "",
    "license": "MIT",
    "for": "Basalt"
