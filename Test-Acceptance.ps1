@@ -139,8 +139,12 @@ if (2 -in $gates) {
             Assert ($run.Code -eq 0) "exit $($run.Code)"
             $rows = @(($run.Text.Substring($run.Text.IndexOf('[')) | ConvertFrom-Json))
             $recommended = @($rows | Where-Object Recommended)
+            $catalogRows = (Get-Catalog).choices
             foreach ($row in $rows) {
                 Assert ($row.Fits -eq ($row.GpuGB -le $gpu)) "$($row.Id) needs $($row.GpuGB) GB but Fits is $($row.Fits)"
+                foreach ($p in ($catalogRows | Where-Object id -eq $row.Id).gpuGB.PSObject.Properties) {
+                    Assert (([int]$p.Name -in $row.Contexts) -eq ([double]$p.Value -le $gpu)) "$($row.Id) at $($p.Name)K needs $($p.Value) GB but its contexts are $($row.Contexts -join ', ')"
+                }
                 Assert ($memory -eq 128 -or !$row.Fits -or $row.Status -match 'estimated') "$($row.Id) is not labelled estimated"
             }
             Assert (!($recommended | Where-Object { !$_.Fits })) 'recommended a model that does not fit'
@@ -284,6 +288,18 @@ if (5 -in $gates) {
             Assert $row.planted_fact_passed ($answers -join '; ')
             "try ${try}: $($row.prompt_tokens) tokens, first token $($row.first_token_seconds) s, $($row.tokens_per_second) tokens/s, $($row.gpu_used_gb) GB GPU. $($answers -join '; ')"
         }
+    }
+}
+
+if (5 -in $gates) {
+    Check '5e 256K from the menu' {
+        param($log)
+        $null = Invoke-Clean 'LocalCoding.cmd stop' $log
+        $run = Invoke-Clean 'LocalCoding.cmd' $log -Set $realModels -TimeoutSec 900 -InputText "1`r`n256`r`nn`r`nq"
+        Assert ($run.Code -eq 0 -and $run.Text -match 'PASS: qwen4-basalt .* 262144 tokens') "exit $($run.Code)"
+        Assert ((Get-EngineProcess).CommandLine -match '--max-context 262144') 'the engine was not started at 256K'
+        $null = Invoke-Clean 'LocalCoding.cmd stop' $log
+        'picked model 1 and 256; the server reports 262144 tokens and tool calls work'
     }
 }
 

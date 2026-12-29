@@ -10,11 +10,13 @@ Open PowerShell and paste:
 irm https://raw.githubusercontent.com/shanselman/surface-offline-coding/main/LocalCoding.ps1 | iex
 ```
 
-Paste it into an open PowerShell window, not into the Windows Run box: Microsoft Defender blocks this kind of command there because scams use it. If you'd rather not paste a command, download this repository as a ZIP from GitHub and extract it.
+Paste it into an open PowerShell window, not into the Windows Run box. Scams use commands like this one, so Microsoft Defender can block PowerShell when it is launched with one. If you'd rather not paste a command, choose **Code > Download ZIP** at the top of this page on GitHub and extract it.
 
 This puts the scripts in a `localcoding` folder in your user folder and opens the menu. After that, double-click `LocalCoding.cmd` in that folder. If you cloned or downloaded this repository instead, double-click `LocalCoding.cmd` there.
 
 You need a Surface Laptop Ultra or another ARM64 Windows PC with an NVIDIA RTX Spark chip and its NVIDIA driver. Nothing else has to be installed first. The menu shows every download's size and license, and your free disk space, before it downloads anything.
+
+Type a model's number to set it up and start it. If it asks for a context size, press Enter for 128K. Then pick an agent and your project folder.
 
 ## Choose
 
@@ -30,9 +32,20 @@ This is the table on a 128 GB Surface that gives 80 GB to the GPU. Yours shows w
 
 **First word** is the wait before a reply starts after a new 32K-token prompt, about the size of a few dozen source files. Later messages in the same session start much sooner. **Coding** is how many small bug fixes passed their tests, counting OpenCode and Copilot together. The tasks are too small and too few to rank the models. [Measurements](MEASUREMENTS.md) lists every run, including the misses.
 
-- **Start with Qwen4 on Basalt.** It is the fastest one here and needs the least memory of the full-size choices.
+- **Start with Qwen4 on Basalt.** It starts replying soonest and needs the least memory of the full-size choices.
 - **Flash Next** is a larger model. Try it when Qwen4 gets something wrong.
-- **llama.cpp** is slower, but it can serve other devices on your home network and goes past 128K of context.
+- **llama.cpp** is slower, but it can serve other devices on your home network, and its Qwen4 goes up to 512K of context.
+
+### 256K of context
+
+128K is the default. The menu also offers 256K where it was measured and fits your PC. Reading one new 235K-token prompt took:
+
+| Model | Engine | First word | Tokens/s | GPU memory |
+| --- | --- | ---: | ---: | ---: |
+| Qwen4-35B-A3B | Basalt | 46 to 49 s | 127 to 145 | 28.2 GB |
+| Qwen4-35B-A3B | llama.cpp | 237 to 244 s | 39 to 49 | 46.5 GB |
+| Qwen4-35B-A3B (small) | Basalt | 84 s | 121 | 26.9 GB |
+| Qwen3.8 Flash Next | Basalt | 133 s | 61 | 63 GB |
 
 ### Other Surface sizes
 
@@ -49,11 +62,11 @@ On RTX Spark you can change the GPU's share in the NVIDIA Control Panel. Windows
 
 ## Code
 
-Choose **C** in the menu, pick an agent, and drag in your project folder. The model runs in its own window; press Ctrl+C there, or choose **S** in the menu, to stop it.
+With a model running, choose **C** in the menu, pick an agent, and drag in your project folder. The model runs in its own window; press Ctrl+C there, or choose **S** in the menu, to stop it.
 
 The agent settings apply only to the program the menu starts. Your own OpenCode and Copilot settings are not changed. Both agents ask before running commands. Copilot runs in offline mode with its own settings folder, so it needs no GitHub sign-in and has none of your usual plugins or MCP servers.
 
-To connect an agent you start yourself, keep the model running and use these settings. The port is 9932 for Basalt and 9931 for llama.cpp. The model names are `qwen4-basalt`, `qwen4-small-basalt`, `flash-basalt`, `qwen4-35b-a3b` and `qwen3.8-flash-next`.
+To connect an agent you start yourself, keep the model running and use these settings for 128K. For 256K, use 243712 prompt tokens in the first and a context of 262144 in the second. The port is 9932 for Basalt and 9931 for llama.cpp. The model names are `qwen4-basalt`, `qwen4-small-basalt`, `flash-basalt`, `qwen4-35b-a3b` and `qwen3.8-flash-next`.
 
 ```powershell
 # GitHub Copilot CLI, for this PowerShell window only
@@ -93,7 +106,7 @@ Everything in the menu is also a command. Open PowerShell in the `localcoding` f
 ```powershell
 .\LocalCoding.cmd list                                  # the table and the ids below
 .\LocalCoding.cmd install basalt-qwen4                  # download only
-.\LocalCoding.cmd start llama-qwen4 -ContextK 512       # run in this window
+.\LocalCoding.cmd start basalt-qwen4 -ContextK 256      # run in this window
 .\LocalCoding.cmd code basalt-qwen4 -Agent Copilot -Project C:\src\app
 .\LocalCoding.cmd check                                 # is the running model ready for agents?
 .\LocalCoding.cmd benchmark -Long                       # a 112K-token prompt
@@ -101,7 +114,7 @@ Everything in the menu is also a command. Open PowerShell in the `localcoding` f
 .\LocalCoding.cmd stop
 ```
 
-- **Models** go to `LocalModels\localcoding` in your user folder. To use another drive, add `-ModelDirectory E:\Models` once. Setup checks files you already have there against their SHA-256 and reuses them. An interrupted download continues where it stopped.
+- **Models** go to `LocalModels\localcoding` in your user folder. To use another drive, run `.\LocalCoding.cmd list -ModelDirectory E:\Models` once. Setup checks files you already have there against their SHA-256 and reuses them. An interrupted download continues where it stopped.
 - **Engines, agents and Python** go in this folder. OpenCode and Basalt also keep files in your user folder: `.config\opencode`, `.cache\opencode`, `.local`, `.cache\basalt` and `AppData\Local\npm-cache`. OpenCode downloads about 140 MB of these the first time it runs. If your PC lacks the Microsoft Visual C++ runtime, Windows asks permission to install it. PATH, the page file, the firewall and the GPU's memory share are not changed.
 - **Update** by running the first command again, or `git pull` in a clone.
 - **Remove** by deleting this folder and the model folder. The agents' chat history is in `copilot-home` here and in `.local\share\opencode` in your user folder.

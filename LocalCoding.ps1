@@ -120,6 +120,10 @@ function Assert-Supported($PC) {
 
 # ---- The table
 
+# Measured contexts that fit this GPU.
+function Get-Contexts($Entry, [double]$GpuGB) {
+    return @($Entry.gpuGB.PSObject.Properties | Where-Object { [double]$_.Value -le $GpuGB } | ForEach-Object { [int]$_.Name } | Sort-Object)
+}
 # Pick the largest measured context up to the default that fits this GPU, or the smallest one if none does.
 function Get-FittingContext($Entry, [double]$GpuGB) {
     $sizes = @($Entry.gpuGB.PSObject.Properties | ForEach-Object { [pscustomobject]@{ K = [int]$_.Name; GB = [double]$_.Value } } | Sort-Object K)
@@ -140,7 +144,7 @@ function Get-Rows($PC) {
         if ($fits -and $size.K -lt 128) { $status += ", but only $($size.K)K context; 128K is recommended for agents" }
         if ($fits -and $PC.MemoryGB -ne 128) { $status += ' (estimated)' }
         [pscustomobject]@{
-            Id = $entry.id; Model = $entry.model; Engine = $entry.engine; License = $entry.license; ContextK = $size.K
+            Id = $entry.id; Model = $entry.model; Engine = $entry.engine; License = $entry.license; ContextK = $size.K; Contexts = @(Get-Contexts $entry $PC.GpuGB)
             DownloadGB = [math]::Round(($entry.files | Measure-Object bytes -Sum).Sum / 1GB, 1); GpuGB = $size.GB
             FirstToken = $entry.published.firstToken32K; TokensPerSecond = $entry.published.tokensPerSecond32K; Coding = $entry.published.coding
             Fits = $fits; Status = $status; Recommended = $false
@@ -341,11 +345,12 @@ function Stop-Engine {
 function Resolve-Context($Entry, $PC) {
     $context = if ($ContextK) { $ContextK } else { (Get-FittingContext $Entry $PC.GpuGB).K }
     $allowed = @($Entry.gpuGB.PSObject.Properties.Name)
-    if ($PickContext) {
+    $fitting = @(Get-Contexts $Entry $PC.GpuGB)
+    if ($PickContext -and $fitting.Count -gt 1) {
         do {
-            $answer = (Read-Answer "Context in K tokens ($($allowed -join ', ')). Press Enter for $context").Trim()
-            if ($answer -and $answer -notin $allowed) { Write-Host "Choose one of: $($allowed -join ', ')." }
-        } while ($answer -and $answer -notin $allowed)
+            $answer = Read-Answer "Context in K tokens ($($fitting -join ', ')). Press Enter for $context"
+            if ($answer -and $answer -notin $fitting) { Write-Host "Choose one of: $($fitting -join ', ')." }
+        } while ($answer -and $answer -notin $fitting)
         if ($answer) { $context = [int]$answer }
     }
     if ("$context" -notin $allowed) { throw "$($Entry.model) on $($Entry.engine) was measured at $($allowed -join ', ')K context. Choose one of those." }
@@ -524,6 +529,7 @@ function Get-Server([string]$Id) {
     return Start-EngineWindow $entry $pc
 }
 function Show-Menu {
+    $script:PickContext = $true
     while ($true) {
         $pc = Get-ThisPC
         $rows = @(Get-Rows $pc)

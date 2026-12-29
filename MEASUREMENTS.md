@@ -44,7 +44,25 @@ One new prompt of about 112,000 tokens with a bug and a calibration ID halfway t
 
 The one miss answered `` `attempt < max` RTX-417592 ``: the right fix, in the wrong format. The 32K version of this probe also missed once, in one of three runs of Qwen4 on Basalt; that answer was not kept.
 
-GPU memory for llama.cpp at other context sizes, after one short reply: Qwen4 uses 39.7 GB at 32K, 46.5 GB at 256K and 54.3 GB at 512K; Flash Next uses 69.3 GB at 64K and 76.1 GB at 256K. The menu's figures for Qwen4 at 64K (40.7 GB) and Flash Next at 32K (68.4 GB) are estimated from these.
+GPU memory for llama.cpp at other context sizes, after one short reply: Qwen4 uses 39.7 GB at 32K, 46.5 GB at 256K and 54.3 GB at 512K; Flash Next uses 69.3 GB at 64K. The menu's figures for Qwen4 at 64K (40.7 GB) and Flash Next at 32K (68.4 GB) are estimated from these.
+
+### 256K of context
+
+Measured later on 2026-12-28 on the same PC and versions, at 262,144 tokens of context. Each run used a fresh server and one new prompt of about 235,000 tokens with the same hidden bug, then a tool-call check. The first run of each model also gave both agents the nested-ranges task (current wording) with 256K limits; every one of those passed.
+
+| | Found | First word | Tokens/s | Peak GPU memory | Lowest free Windows memory |
+| --- | --- | ---: | ---: | ---: | ---: |
+| Qwen4 on Basalt | 2 of 3 | 46.3 to 48.6 s | 127 to 145 | 28.2 GB | 8.5 GB |
+| Qwen4 on llama.cpp | 3 of 3 | 236.7 to 243.7 s | 39 to 49 | 46.5 GB | 14.5 GB |
+| Flash Next on Basalt | 1 of 1 | 133.4 s | 61 | 63.0 GB | 18.2 GB |
+| Qwen4 (small) on Basalt | 1 of 1 | 84.1 s | 121 | 26.9 GB | 8.7 GB |
+| Flash Next on llama.cpp | Stopped | - | - | 76.2 GB | 23.6 GB |
+
+The Qwen4 on Basalt miss answered `` `attempt < max` RTX-417592 ``. The ID is right and the fix would work, but the score needs the operator alone.
+
+**Flash Next on llama.cpp is not offered at 256K.** It loaded and read the whole prompt in 485 s, but left only about 5 GB of the memory Windows can promise to programs (free commit). The test's safety limit stopped it at 5.0 GB, just after it began to answer. Before this test the menu offered it.
+
+The small model's 26.9 GB is with plenty of memory free, when Basalt uses more. Its 18 GB figure for 128K is with Basalt held to a small budget, which was not repeated at 256K.
 
 ### Qwen4 (small) and smaller Surfaces
 
