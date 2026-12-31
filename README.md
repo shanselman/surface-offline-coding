@@ -33,7 +33,8 @@ These are measurements from one 128 GB Surface: Basalt 0.12.0 with 64 GB given t
 **First word** is the wait before a reply starts after a new 32K-token prompt, about the size of a few dozen source files. Later messages in the same session start much sooner. **Tokens/s** comes from short replies and varies a lot between runs. **Coding** is how many small bug fixes passed their tests, counting OpenCode and Copilot together. The tasks are too small and too few to rank the models. [Measurements](MEASUREMENTS.md) lists every run, including the misses.
 
 - **Start with Qwen4 on Basalt.** It starts replying soonest and needs the least memory of the full-size choices.
-- **Flash Next** is a larger model. Try it when Qwen4 gets something wrong.
+- **Flash Next** is a larger and slower model. In a [harder coding test](MEASUREMENTS.md#harder-coding-tasks) it solved 5 of 18 tasks and Qwen4 solved 9.
+- With Qwen4, try OpenCode first. In that test it solved 21 of 30 tasks with OpenCode and 10 of 30 with Copilot.
 - Flash Next on Basalt and Qwen4 (small) store most of the model in about 2 to 3 bits per value. We haven't compared either with a higher-bit version on Basalt, so we don't know how much quality that costs.
 - **llama.cpp** is slower, but its Qwen4 goes up to 512K of context and other devices at home can use its chat page.
 

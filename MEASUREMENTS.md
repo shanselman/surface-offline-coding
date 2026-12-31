@@ -47,6 +47,58 @@ The rule set before the test allowed no median to get more than 5% worse, so by 
 
 If a client goes away, the engine should stop working for it. For Qwen4 on Basalt 0.12.0 and on llama.cpp b13146, a connection was dropped in the middle of a streamed reply, while a 112K prompt was being read, and during a reply that was not streamed, both with a clean close and with a reset. Basalt's GPU load was gone within 0.8 s every time and llama.cpp's within 1.9 s, and a new request was answered within 1.8 s.
 
+## Harder coding tasks
+
+Measured 2026-12-29 to 12-31 on the same Surface with Basalt 0.12.0, 128K of context, 64 GB given to the GPU and the PC plugged in. The small bug fixes above are too easy to rank models, so these 30 tasks are harder: bug hunts, features across several files, refactors, concurrency, parsers and audits, in JavaScript or TypeScript, Python and C#.
+
+- AI agents wrote the tasks for this test, and separate AI reviewers checked that every hidden test follows from the prompt. The set was frozen before any model saw it. It isn't published, so that later models can't have trained on it.
+- The agent may edit files and run one command, the project's visible tests. Hidden tests decide. The limit is 20 minutes per task, and a timeout counts as a failure.
+- Every model used its maker's default reasoning effort. The rules for a verdict were fixed first. Several looks at the data were planned, so the ranges are 99% for early looks and 97% for the last.
+
+### Which model is right for coding?
+
+**Undecided.** Muse Glimmer 1.5 solved more than Qwen4, but not by enough to rule out chance.
+
+| 30 tasks, once with each agent | Solved | With OpenCode | With Copilot | Time per solved task | Failed tool calls |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Muse Glimmer 1.5 30B (NVFP4), 32,768-token output limit | 43 of 60 | 22 of 30 | 21 of 30 | 17.0 min | 1 |
+| Qwen4, 32,768-token output limit | 31 of 60 | 21 of 30 | 10 of 30 | 18.9 min | 65 |
+
+"Time per solved task" is all the time spent, failures included, divided by the tasks solved. Muse Glimmer's lead is 19 points, with a range from 3 behind to 40 ahead. A rule set beforehand required the whole range to be above zero. Qwen4 isn't confirmed as the best choice either. Where both solved a task, Qwen4 was faster in 15 of 22 runs. Muse Glimmer writes at 54 to 59 tokens/s on 32K and 112K prompts, where Qwen4 writes at 166 to 185. It is not in the menu.
+
+In almost every failure (44 of 46) the visible tests passed at the end, so the agent looked finished. Review what it wrote.
+
+**Flash Next** was dropped after 18 tasks, one run each: it solved 5, Qwen4 with its old limit 9, and Muse Glimmer 12. Eight of its runs hit the 20-minute limit, and it solved nothing that Qwen4 missed. This is the 3-bit version in the menu, not Flash Next in general.
+
+**With Copilot** Qwen4 did much worse than with OpenCode. This was noticed afterwards, so it is a lead and not a result. Of its 64 failed tool calls there, 41 tried to replace a whole file with Copilot's `create`, which refuses if the file exists, and 20 were edits whose old text didn't match. OpenCode's `write` can replace a file. Both agents send the same model settings and keep the model's thinking between turns.
+
+### Qwen4's output limit: 16,384 to 32,768
+
+An agent's output limit also caps how long the model can think, at about three quarters of it. At 16,384 Qwen4 ran out of thinking room at least once in all 30 of these tasks.
+
+| Same 30 tasks, one run each | Solved | Time per solved task | Runs that hit the thinking cap |
+| --- | ---: | ---: | ---: |
+| 16,384 | 13 | 21.3 min | 30 |
+| 32,768 | 17 | 17.5 min | 24 |
+
+That just met the bar set before the run: at least 4 more solved, in no more time per solved task. It gained 7 tasks and lost 3, which can still be chance. On 9 easier tasks with both agents the two limits tied at 13 of 18. The higher limit is now the setting for Qwen4 on Basalt. It leaves an agent about 96,000 tokens for the prompt at 128K instead of about 112,000. Choose 256K for longer sessions.
+
+### Settings that did not make Qwen4 faster
+
+Six to nine other hard tasks, both agents, a 15-minute limit. The bar was at least 15% less median time to a correct fix with at most 1 fewer solved, and then 10% in a final check on fresh runs.
+
+| Change from the 12,288-token thinking cap | Solved | Median time to a correct fix | Result |
+| --- | ---: | ---: | --- |
+| None | 19 of 24 | 149 s | |
+| Cap 8,192 | 18 of 24 | 115 s | Failed the final check: 146 s against 146 s |
+| Cap 4,096 | 18 of 24 | 119 s | Not taken to the final check: 8,192 was the faster of the two |
+| Cap 2,048 | 7 of 12 | 165 s | Stopped: 10 of 12 without it |
+| Low reasoning effort | 7 of 12 | 98 s | Stopped: 10 of 12 without it |
+
+A failure counts as never fixed in the median. The unchanged setting alone moved from 132 s to about 189 s between rounds, so small gains can't be seen this way.
+
+Draft depths of 4, 6, 12 and 16 and suffix drafting at 0 and 6 wrote 3,000-token replies no faster than the default's 133 tokens/s, which repeats within 0.3%. The MTP drafter was 7% slower. Each was run once. The n-gram table is already in memory, and reading the prompt is only about 2% of an agent's time, so neither was worth tuning. Windows' power mode, a 4-bit context cache and relaxed drafting were not tested.
+
 ## Both agents, both engines, with Basalt 0.11.0
 
 The llama.cpp rows here are the current ones. The Basalt rows are kept for comparison.
