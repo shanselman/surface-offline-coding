@@ -2,6 +2,8 @@
 
 These are the measurements behind the table in the [README](README.md), all from one 128 GB Surface. It gave 80 GB to the GPU unless a section says 64. Other Surface sizes have not been measured. "Launcher" below means the setup scripts this repository had before `LocalCoding.cmd`; the engine settings are the same unless a section says otherwise.
 
+Flash Next is [no longer in the menu](#flash-next-taken-off-the-menu). Its results stay here as history.
+
 ## Basalt 0.12.0 (current)
 
 Measured 2026-12-29 on Windows ARM64 build 28000, driver 621.47, OpenCode 1.19.6 and Copilot CLI 1.0.129, with 64 GB given to the GPU and the PC plugged in. Speeds are the median of three runs (range in brackets), each on a fresh server with nothing cached. The replies are only about 90 to 600 tokens long, so tokens/s is noisy.
@@ -10,7 +12,10 @@ Measured 2026-12-29 on Windows ARM64 build 28000, driver 621.47, OpenCode 1.19.6
 | --- | ---: | ---: | ---: | ---: | ---: |
 | Qwen4 | 4.7 s (4.7 to 4.8) | 185 (139 to 191) | 16.3 s (16.3 to 16.5) | 166 (144 to 175) | 26.1 GB |
 | Qwen4 (small) | 7.9 s (7.7 to 7.9) | 166 (156 to 172) | 25.4 s (25.2 to 25.5) | 171 (157 to 172) | 25.1 GB |
+| Muse Glimmer | 9.9 s (9.9 to 10.3) | 59 (58 to 79) | 46.6 s (45.0 to 48.6) | 54 (48 to 55) | 20.6 GB |
 | Flash Next | 16.0 s (14.9 to 16.5) | 72 (70 to 83) | 53.3 s (52.9 to 54.7) | 71 (70 to 73) | 61.3 GB |
+
+Muse Glimmer was measured on 2026-12-29 and 12-31. It counts the same two texts as fewer tokens, about 27,700 and 94,400. With a longer text of 112,200 tokens it took 59 and 64 s to the first word, wrote 42 and 46 tokens/s, and found the hidden bug both times.
 
 The small model uses more memory when there is room. The menu's 18 GB for it is with Basalt held to a small budget, [measured on 0.11.0](#qwen4-small-and-smaller-surfaces).
 
@@ -20,12 +25,13 @@ The small model uses more memory when there is room. The menu's 18 GB for it is 
 | Qwen4 (small) | 1 of 1 | 56.4 s | 147 | 25.4 GB | 28.5 GB |
 | Flash Next | 1 of 1 | 118.5 s | 63 | 62.1 GB | 10.4 GB |
 
-The hidden bug was found in 16 of the 18 speed runs above, and in 3 of 4 later checks at 112K. All three misses gave the right operator and ID, but inside a code block, which the score does not allow.
+Muse Glimmer found the hidden bug in all 6 of its speed runs. The other models found it in 16 of the 18 above, and in 3 of 4 later checks at 112K. All three misses gave the right operator and ID, but inside a code block, which the score does not allow.
 
 | Coding runs passed (OpenCode, Copilot) | nested-ranges | async-cache | inventory-ledger |
 | --- | --- | --- | --- |
 | Qwen4 | 2/2, 2/2 | 1/1, 1/1 | 1/1, 1/1 |
 | Qwen4 (small) | 2/2, 2/2 | 1/1, 1/1 | 1/1, 1/1 |
+| Muse Glimmer | 2/2, 2/2 | 1/1, 1/1 | 0/1 (time limit), 1/1 |
 | Flash Next | 2/2, 2/2 | 0/1, 1/1 | 1/1, 1/1 |
 
 The same session repeated these tasks for Qwen4 on llama.cpp b13146, which has not changed: 6 of 8, with two OpenCode runs stopped at the 240 s limit. The README adds them to the earlier 8 of 8.
@@ -45,7 +51,7 @@ The rule set before the test allowed no median to get more than 5% worse, so by 
 
 ### When an agent disconnects
 
-If a client goes away, the engine should stop working for it. For Qwen4 on Basalt 0.12.0 and on llama.cpp b13146, a connection was dropped in the middle of a streamed reply, while a 112K prompt was being read, and during a reply that was not streamed, both with a clean close and with a reset. Basalt's GPU load was gone within 0.8 s every time and llama.cpp's within 1.9 s, and a new request was answered within 1.8 s.
+If a client goes away, the engine should stop working for it. For Qwen4 and Muse Glimmer on Basalt 0.12.0, and Qwen4 on llama.cpp b13146, a connection was dropped in the middle of a streamed reply, while a 112K prompt was being read, and during a reply that was not streamed, both with a clean close and with a reset. Basalt's GPU load was gone within 0.8 s every time and llama.cpp's within 1.9 s, and a new request was answered within 1.8 s.
 
 ## Harder coding tasks
 
@@ -64,13 +70,15 @@ Measured 2026-12-29 to 12-31 on the same Surface with Basalt 0.12.0, 128K of con
 | Muse Glimmer 1.5 30B (NVFP4), 32,768-token output limit | 43 of 60 | 22 of 30 | 21 of 30 | 17.0 min | 1 |
 | Qwen4, 32,768-token output limit | 31 of 60 | 21 of 30 | 10 of 30 | 18.9 min | 65 |
 
-"Time per solved task" is all the time spent, failures included, divided by the tasks solved. Muse Glimmer's lead is 19 points, with a range from 3 behind to 40 ahead. A rule set beforehand required the whole range to be above zero. Qwen4 isn't confirmed as the best choice either. Where both solved a task, Qwen4 was faster in 15 of 22 runs. Muse Glimmer writes at 54 to 59 tokens/s on 32K and 112K prompts, where Qwen4 writes at 166 to 185. It is not in the menu.
+"Time per solved task" is all the time spent, failures included, divided by the tasks solved. Muse Glimmer's lead is 19 points, with a range from 3 behind to 40 ahead. A rule set beforehand required the whole range to be above zero. Qwen4 isn't confirmed as the best choice either. Where both solved a task, Qwen4 was faster in 15 of 22 runs. Muse Glimmer writes at 54 to 59 tokens/s on 32K and 112K prompts, where Qwen4 writes at 166 to 185. It is in the menu for hard problems and for Copilot.
 
 In almost every failure (44 of 46) the visible tests passed at the end, so the agent looked finished. Review what it wrote.
 
-**Flash Next** was dropped after 18 tasks, one run each: it solved 5, Qwen4 with its old limit 9, and Muse Glimmer 12. Eight of its runs hit the 20-minute limit, and it solved nothing that Qwen4 missed. This is the 3-bit version in the menu, not Flash Next in general.
-
 **With Copilot** Qwen4 did much worse than with OpenCode. This was noticed afterwards, so it is a lead and not a result. Of its 64 failed tool calls there, 41 tried to replace a whole file with Copilot's `create`, which refuses if the file exists, and 20 were edits whose old text didn't match. OpenCode's `write` can replace a file. Both agents send the same model settings and keep the model's thinking between turns.
+
+### Flash Next: taken off the menu
+
+Flash Next on Basalt was dropped from the comparison after 18 tasks, one run each: it solved 5, Qwen4 with its old limit 9, and Muse Glimmer 12. Eight of its runs hit the 20-minute limit, and it solved nothing that Qwen4 missed. It is also an 82 GB download that needs 61 GB of GPU memory. This was a 3-bit pack, so it says little about Flash Next in general. The 4-bit llama.cpp version was not run on these tasks. It was removed too, because it needs 72 GB of GPU memory at 128K and was the slowest choice.
 
 ### Qwen4's output limit: 16,384 to 32,768
 
@@ -209,7 +217,7 @@ JavaScript runs in the Bun runtime inside OpenCode, so Node.js is not needed. Th
 
 1. Read the release notes' "Upgrading" section. The flags this repository uses are in `Start-Engine` in `LocalCoding.ps1`.
 2. In `catalog.json`, change the Basalt entry's `version`, `url`, `bytes` and `sha256`. Nothing else names the version. The next start replaces the old engine; models and Python stay.
-3. Compare old and new from two clones, taking turns, on AC power, with nothing else on the GPU. For Qwen4 and Flash Next at 128K: `benchmark` and `benchmark -Long` three times each on a fresh server, `check`, and `benchmark -CodingTasks -Tasks nested-ranges` twice for each agent.
+3. Compare old and new from two clones, taking turns, on AC power, with nothing else on the GPU. For Qwen4 and Muse Glimmer at 128K: `benchmark` and `benchmark -Long` three times each on a fresh server, `check`, and `benchmark -CodingTasks -Tasks nested-ranges` twice for each agent.
 4. The bar used for 0.12.0: everything passes, no median gets more than 5% worse, and Qwen4 improves by more than the old version's own spread. If you move although the bar isn't met, write down why, as above.
 5. Run `Test-Acceptance.ps1 -Fresh`. Gates 5 to 8 load models. Leave out models that don't fit with `-Choice`.
 6. Update `published` and `gpuGB` in `catalog.json`, the README tables and this file. Don't mix versions in one row.

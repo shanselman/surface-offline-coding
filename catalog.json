@@ -105,31 +105,30 @@
    ]
   },
   {
-   "id": "basalt-flash",
-   "model": "Qwen3.8 Flash Next",
+   "id": "basalt-glimmer",
+   "model": "Muse Glimmer 1.5 30B",
    "engine": "Basalt",
-   "alias": "flash-basalt",
-   "license": "qwen-community-1.0",
-   "output": 16384,
+   "alias": "glimmer-basalt",
+   "license": "apache-2.0, plus Meta's usage policy",
+   "output": 32768,
    "context": 128,
    "gpuGB": {
-    "128": 61.3,
-    "256": 62.1
+    "128": 20.6
    },
    "published": {
-    "firstToken32K": 16.0,
+    "firstToken32K": 9.9,
     "coding": "7/8",
-    "tokensPerSecond32K": 72,
-    "firstToken112K": 53.3,
-    "tokensPerSecond112K": 71
+    "tokensPerSecond32K": 59,
+    "firstToken112K": 46.6,
+    "tokensPerSecond112K": 54
    },
    "files": [
     {
-     "repo": "jesdga/Qwen3.8-Flash-Next-Basalt",
-     "revision": "b6a694483e1b7b5608b573830874ebaac1134359",
-     "path": "Qwen3.8-FN-UD-IQ3_XXS.basalt",
-     "bytes": 87602085467,
-     "sha256": "b59b35000409e7a0f1ecaaae2d6c1cbbd4a933697183cffa4724f5dcf1dd9a11"
+     "repo": "jesdga/Muse-Glimmer-1.5-Basalt",
+     "revision": "cc9927ff66a17699b784c3840ca2537e61a841d3",
+     "path": "Muse-Glimmer-1.5-30B-NVFP4.basalt",
+     "bytes": 19307681408,
+     "sha256": "81e22de281e86879333edc91f5a0b1c9e0bbd98c58f9a6da013921260cab385e"
     }
    ]
   },
@@ -224,86 +223,6 @@
      "path": "Q8_0/Qwen4-35B-A3B-Q8_0-00002-of-00002.gguf",
      "bytes": 21760487616,
      "sha256": "537fac733dd303202d4d13e517fd27eb0726b4e6452a45ae6540fa5db067ba0e"
-    }
-   ]
-  },
-  {
-   "id": "llama-flash",
-   "model": "Qwen3.8 Flash Next",
-   "engine": "llama.cpp",
-   "alias": "qwen3.8-flash-next",
-   "license": "qwen-community-1.0",
-   "output": 16384,
-   "context": 128,
-   "gpuGB": {
-    "32": 68.4,
-    "64": 69.3,
-    "128": 71.6
-   },
-   "published": {
-    "firstToken32K": 54.6,
-    "coding": "7/8",
-    "tokensPerSecond32K": 38,
-    "firstToken112K": 199.7,
-    "tokensPerSecond112K": 32
-   },
-   "args": [
-    "--batch-size",
-    "2048",
-    "--ubatch-size",
-    "512",
-    "--lazy-mode",
-    "on",
-    "--temp",
-    "1.0",
-    "--top-p",
-    "0.95",
-    "--top-k",
-    "20",
-    "--min-p",
-    "0",
-    "--spec-type",
-    "draft-mtp",
-    "--spec-draft-n-max",
-    "3",
-    "--spec-draft-model",
-    "{4}"
-   ],
-   "files": [
-    {
-     "repo": "unsloth/Qwen3.8-Flash-Next-GGUF",
-     "revision": "084c631ac221016019d6e0a863afe92d90edd3b0",
-     "path": "UD-IQ4_XS/Qwen3.8-Flash-Next-UD-IQ4_XS-00001-of-00004.gguf",
-     "bytes": 10946618,
-     "sha256": "93ff23a08e5cd7501f24fa16f5b415d5807d0175e04edd3ed6a7a41b601a4eef"
-    },
-    {
-     "repo": "unsloth/Qwen3.8-Flash-Next-GGUF",
-     "revision": "084c631ac221016019d6e0a863afe92d90edd3b0",
-     "path": "UD-IQ4_XS/Qwen3.8-Flash-Next-UD-IQ4_XS-00002-of-00004.gguf",
-     "bytes": 49604491008,
-     "sha256": "13d5dc8b93d039e4cfade5a9af7037f10c97f7ec4e53f75bd2e9ae34aae54aeb"
-    },
-    {
-     "repo": "unsloth/Qwen3.8-Flash-Next-GGUF",
-     "revision": "084c631ac221016019d6e0a863afe92d90edd3b0",
-     "path": "UD-IQ4_XS/Qwen3.8-Flash-Next-UD-IQ4_XS-00003-of-00004.gguf",
-     "bytes": 15256783680,
-     "sha256": "f6b9b5934908a2043732269dd740155d0f921d0763a1dcdd3452246311651f87"
-    },
-    {
-     "repo": "unsloth/Qwen3.8-Flash-Next-GGUF",
-     "revision": "084c631ac221016019d6e0a863afe92d90edd3b0",
-     "path": "UD-IQ4_XS/Qwen3.8-Flash-Next-UD-IQ4_XS-00004-of-00004.gguf",
-     "bytes": 28800138432,
-     "sha256": "5de8b5dbf89409acc39468decafd4a4a95b13c29d88a14b0356107897829ec36"
-    },
-    {
-     "repo": "ggml-org/Qwen3.8-Flash-Next-GGUF",
-     "revision": "a3e717e66206086bffa2be26abbbf22e84e93f36",
-     "path": "mtp-Qwen3.8-Flash-Next-Q8_0.gguf",
-     "bytes": 4137429280,
-     "sha256": "b6a0b61c66ee705e510c1c100a754dec67cf8dfbaea14cfd14ef1abcf6ac2bb9"
     }
    ]
   }

@@ -530,6 +530,7 @@ function Start-CodingTasks($Running, [string]$python) {
 # ---- Menu and commands
 
 function Get-Entry([string]$Id) {
+    if ($Id -in 'basalt-flash', 'llama-flash') { throw "Flash Next is no longer offered here, so use basalt-qwen4 or basalt-glimmer instead; files you already downloaded are still in $(Get-ModelDirectory)." }
     $entry = $catalog.choices | Where-Object id -eq $Id
     if (!$entry) { throw "Choose one of: $($catalog.choices.id -join ', ')" }
     return $entry

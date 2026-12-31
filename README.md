@@ -25,18 +25,18 @@ These are measurements from one 128 GB Surface: Basalt 0.12.0 with 64 GB given t
 | Model | Engine | Id | Download | GPU memory | First word | Tokens/s | Coding |
 | --- | --- | --- | ---: | ---: | ---: | ---: | ---: |
 | Qwen4-35B-A3B | Basalt | `basalt-qwen4` | 32.0 GB | 26.1 GB | 4.7 s | 185 | 8/8 |
-| Qwen3.8 Flash Next | Basalt | `basalt-flash` | 81.6 GB | 61.3 GB | 16.0 s | 72 | 7/8 |
+| Muse Glimmer 1.5 30B | Basalt | `basalt-glimmer` | 18.0 GB | 20.6 GB | 9.9 s | 59 | 7/8 |
 | Qwen4-35B-A3B (small) | Basalt | `basalt-qwen4-small` | 25.6 GB | 18 GB | 7.9 s | 166 | 8/8 |
 | Qwen4-35B-A3B | llama.cpp | `llama-qwen4` | 55.9 GB | 42.7 GB | 32.8 s | 55 | 14/16 |
-| Qwen3.8 Flash Next | llama.cpp | `llama-flash` | 91.1 GB | 71.6 GB | 54.6 s | 38 | 7/8 |
 
 **First word** is the wait before a reply starts after a new 32K-token prompt, about the size of a few dozen source files. Later messages in the same session start much sooner. **Tokens/s** comes from short replies and varies a lot between runs. **Coding** is how many small bug fixes passed their tests, counting OpenCode and Copilot together. The tasks are too small and too few to rank the models. [Measurements](MEASUREMENTS.md) lists every run, including the misses.
 
-- **Start with Qwen4 on Basalt.** It starts replying soonest and needs the least memory of the full-size choices.
-- **Flash Next** is a larger and slower model. In a [harder coding test](MEASUREMENTS.md#harder-coding-tasks) it solved 5 of 18 tasks and Qwen4 solved 9.
-- With Qwen4, try OpenCode first. In that test it solved 21 of 30 tasks with OpenCode and 10 of 30 with Copilot.
-- Flash Next on Basalt and Qwen4 (small) store most of the model in about 2 to 3 bits per value. We haven't compared either with a higher-bit version on Basalt, so we don't know how much quality that costs.
+- **Start with Qwen4 on Basalt.** It starts replying soonest and writes fastest. Use it with OpenCode: in our [harder coding test](MEASUREMENTS.md#harder-coding-tasks) it solved 21 of 30 tasks with OpenCode and 10 of 30 with Copilot.
+- **Use Muse Glimmer for hard problems, when Qwen4 gets something wrong, or with Copilot.** It is slower. In the same test it solved 22 of 30 with OpenCode and 21 of 30 with Copilot. These are our results on one PC, not proof that it is better. Using it is also subject to [Meta's usage policy](https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B/blob/main/USAGE_POLICY.md).
+- **Review every change.** When either model got one of those tasks wrong, the tests it could see usually still passed (44 of 46 failures).
+- Qwen4 (small) stores most of the model in about 2 to 3 bits per value. We haven't compared it with a higher-bit version on Basalt, so we don't know how much quality that costs.
 - **llama.cpp** is slower, but its Qwen4 goes up to 512K of context and other devices at home can use its chat page.
+- **Flash Next** is no longer offered. On Basalt it solved 5 of 18 harder tasks, for an 82 GB download. We didn't run those tasks on its llama.cpp version. If you downloaded it, the files are still in your model folder, and you can delete the ones with `Flash-Next` or `Qwen3.8-FN` in their names.
 
 ### 256K of context
 
@@ -47,7 +47,6 @@ These are measurements from one 128 GB Surface: Basalt 0.12.0 with 64 GB given t
 | Qwen4-35B-A3B | Basalt | 40 s | 126 to 153 | 27.3 GB |
 | Qwen4-35B-A3B | llama.cpp | 237 to 244 s | 39 to 49 | 46.5 GB |
 | Qwen4-35B-A3B (small) | Basalt | 56 s | 147 | 25.4 GB |
-| Qwen3.8 Flash Next | Basalt | 119 s | 63 | 62.1 GB |
 
 ### Other Surface sizes
 
@@ -68,7 +67,7 @@ With a model running, choose **C** in the menu, pick an agent, and drag in your 
 
 The agent settings apply only to the program the menu starts. Your own OpenCode and Copilot settings are not changed. Both agents ask before running commands. Copilot runs in offline mode with its own settings folder, so it needs no GitHub sign-in and has none of your usual plugins or MCP servers.
 
-To connect an agent you start yourself, keep the model running and use these settings for 128K. For 256K, use 227328 prompt tokens in the first and a context of 262144 in the second. The port is 9932 for Basalt and 9931 for llama.cpp. The model names are `qwen4-basalt`, `qwen4-small-basalt`, `flash-basalt`, `qwen4-35b-a3b` and `qwen3.8-flash-next`.
+To connect an agent you start yourself, keep the model running and use these settings for 128K. For 256K, use 227328 prompt tokens in the first and a context of 262144 in the second. The port is 9932 for Basalt and 9931 for llama.cpp. The model names are `qwen4-basalt`, `qwen4-small-basalt`, `glimmer-basalt` and `qwen4-35b-a3b`.
 
 ```powershell
 # GitHub Copilot CLI, for this PowerShell window only
@@ -150,11 +149,11 @@ powershell -ExecutionPolicy Bypass -Command "Remove-NetFirewallRule -Name (& .\G
 
 ## What's not here
 
-- **Strata:** as of v0.2.44 it has no native Windows ARM64 release. A version built from source on this Surface loaded Flash Next, but its first coding request used up Windows memory so quickly that it had to be stopped.
+- **Strata:** as of v0.2.44 it has no native Windows ARM64 release. A version built from source on this Surface loaded Qwen3.8 Flash Next, but its first coding request used up Windows memory so quickly that it had to be stopped.
 - **Ollama and LM Studio:** both have their own installers for Windows on ARM and work without this repository.
 
 ## Licenses
 
-The scripts here are [MIT](LICENSE). Engines, agents and models are downloaded from their publishers and keep their own licenses: llama.cpp, Basalt and OpenCode are MIT, Copilot CLI is proprietary, Qwen4 is Apache-2.0, and Flash Next uses the Qwen Community License 1.0. Read that one before commercial use. Versions, sources and checksums are in [catalog.json](catalog.json).
+The scripts here are [MIT](LICENSE). Engines, agents and models are downloaded from their publishers and keep their own licenses: llama.cpp, Basalt and OpenCode are MIT, Copilot CLI is proprietary, and Qwen4 and Muse Glimmer are Apache-2.0. Muse Glimmer also has a usage policy from Meta. Versions, sources and checksums are in [catalog.json](catalog.json).
 
 Maintainers: `Test-Acceptance.ps1` checks all of this from a clean clone and needs PowerShell 7 and git. [Moving to a new Basalt release](MEASUREMENTS.md#moving-to-a-new-basalt-release) is described with the measurements.

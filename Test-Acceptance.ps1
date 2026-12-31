@@ -6,7 +6,7 @@ param(
     [string]$Gate = '1,2,3,4,5,6,7,8,9,10',
     [string]$Work = "$env:LOCALAPPDATA\localcoding acceptance",
     [string]$Models = "$env:USERPROFILE\LocalModels\localcoding",
-    [string]$Choice = 'basalt-qwen4,basalt-qwen4-small,basalt-flash,llama-qwen4,llama-flash',
+    [string]$Choice = 'basalt-qwen4,basalt-qwen4-small,basalt-glimmer,llama-qwen4',
     [string]$Agent = 'OpenCode,Copilot',
     [string]$Tasks = 'nested-ranges,nested-ranges,async-cache,inventory-ledger',
     [string]$Only = '.',  # a pattern for check names, such as '^5[ab]'
@@ -106,8 +106,19 @@ if (1 -in $gates) {
         param($log)
         $run = Invoke-Clean 'LocalCoding.cmd' $log -InputText 'q'
         Assert ($run.Code -eq 0) "exit $($run.Code)"
-        Assert ($run.Text -match 'Qwen4' -and $run.Text -match 'Flash Next' -and $run.Text -match 'Basalt' -and $run.Text -match 'llama\.cpp') 'the table is missing a model or engine'
+        Assert ($run.Text -match 'Qwen4' -and $run.Text -match 'Muse Glimmer' -and $run.Text -notmatch 'Flash Next' -and $run.Text -match 'Basalt' -and $run.Text -match 'llama\.cpp') 'the table is missing a model or engine'
         'menu shown with only the PATH Windows ships with'
+    }
+    Check '1 a model taken off the menu' {
+        param($log)
+        $kept = Join-Path $emptyModels 'Qwen3.8-FN-UD-IQ3_XXS.basalt'; New-Item -ItemType Directory -Force $emptyModels | Out-Null; Set-Content $kept 'a downloaded model'
+        foreach ($id in 'basalt-flash', 'llama-flash') { foreach ($action in 'install', 'start', 'code', 'benchmark') {
+            $run = Invoke-Clean "LocalCoding.cmd $action $id -Yes" $log
+            Assert ($run.Code -eq 1 -and $run.Text -match 'Flash Next is no longer offered' -and @($run.Text.Trim() -split "`n").Count -eq 1) "$action $id did not give one plain sentence: $($run.Text)"
+        } }
+        $null = Invoke-Clean 'LocalCoding.cmd list' $log
+        Assert (Test-Path $kept) 'a downloaded model was deleted'; Remove-Item $kept
+        'old ids give one sentence, and a downloaded file stays'
     }
     Check '1 one-line install' {
         param($log)
@@ -295,7 +306,8 @@ if (5 -in $gates) {
                 $run = Invoke-Clean "LocalCoding.cmd benchmark $id -Long -Yes" $log -Set $realModels -TimeoutSec 900
                 Assert ($run.Code -eq 0) "exit $($run.Code)"
                 $row = Get-Content (Join-Path $clone "comparison\cold-$id-5946.json") -Raw | ConvertFrom-Json
-                Assert ($row.prompt_tokens -gt 110000) "the prompt was only $($row.prompt_tokens) tokens"
+                # Muse Glimmer counts the same text as about 94,000 tokens; Qwen counts it as 112,000.
+                Assert ($row.prompt_tokens -gt $(if ($id -eq 'basalt-glimmer') { 90000 } else { 110000 })) "the prompt was only $($row.prompt_tokens) tokens"
                 if ($row.planted_fact_passed) { break }
                 $answers += "try $try answered $($row.answer -replace '\s+', ' ')"
             }
@@ -345,19 +357,19 @@ if (7 -in $gates) {
         param($log)
         $null = Invoke-Clean 'LocalCoding.cmd stop' $log
         Start-Sleep 5; $idle = Get-GpuUsed
-        $used = foreach ($id in 'llama-qwen4', 'basalt-qwen4') {
+        $used = foreach ($id in 'llama-qwen4', 'basalt-qwen4', 'basalt-glimmer') {
             $run = Invoke-Clean "LocalCoding.cmd start $id -Background -Yes" $log -Set $realModels -TimeoutSec 400
             Assert ($run.Code -eq 0) "start $id exited $($run.Code)"
             Get-GpuUsed
         }
         Assert (!(Get-EngineProcess | Where-Object ExecutablePath -match '\\cuda\\')) 'llama.cpp is still running after switching'
-        Assert ($used[1] -lt $used[0]) "GPU use did not drop: $($used -join ' then ') MiB"
+        Assert ($used[1] -lt $used[0] -and $used[2] -lt $used[1] + 4000) "GPU use did not drop: $($used -join ' then ') MiB"
         $null = Invoke-Clean 'LocalCoding.cmd stop' $log
         Start-Sleep 5; $after = Get-GpuUsed
         Assert (!(Get-EngineProcess) -and $after -lt $idle + 1500) "after stop: $after MiB, idle was $idle MiB"
-        "idle $idle, llama.cpp $($used[0]), Basalt $($used[1]), stopped $after MiB"
+        "idle $idle, llama.cpp $($used[0]), Qwen4 on Basalt $($used[1]), Muse Glimmer $($used[2]), stopped $after MiB"
     }
-    foreach ($id in 'basalt-qwen4', 'llama-qwen4') {
+    foreach ($id in 'basalt-qwen4', 'basalt-glimmer', 'llama-qwen4') {
         Check "7 Ctrl+C leaves nothing running ($id)" {
             param($log)
             $port = if ($id -like 'basalt*') { 9932 } else { 9931 }
