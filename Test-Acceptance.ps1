@@ -326,7 +326,8 @@ if (6 -in $gates) {
             $row = Get-Content (Join-Path $clone 'comparison\results.jsonl') | ForEach-Object { $_ | ConvertFrom-Json } | Where-Object choice -eq $id | Select-Object -Last 1
             Assert ($row.first_token_seconds -gt 0 -and $row.tokens_per_second -gt 0 -and $row.cached_tokens -eq 0) 'no valid result saved'
             Assert ($run.Text -match 'Published') 'no comparison with the published numbers'
-            if ($id -eq 'basalt-qwen4') { Assert ([math]::Abs($row.first_token_seconds - 6.3) -le 6.3 * .25) "first token $($row.first_token_seconds) s is more than 25% from 6.3 s" }
+            $published = ((Get-Content "$clone\catalog.json" -Raw | ConvertFrom-Json).choices | Where-Object id -eq $id).published.firstToken32K
+            if ($id -eq 'basalt-qwen4') { Assert ([math]::Abs($row.first_token_seconds - $published) -le $published * .25) "first token $($row.first_token_seconds) s is more than 25% from $published s" }
             "first token $($row.first_token_seconds) s, $($row.tokens_per_second) tokens/s"
         }
     }

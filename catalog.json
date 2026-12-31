@@ -80,7 +80,7 @@
    "engine": "Basalt",
    "alias": "qwen4-basalt",
    "license": "apache-2.0",
-   "output": 16384,
+   "output": 32768,
    "context": 128,
    "gpuGB": {
     "64": 25.9,

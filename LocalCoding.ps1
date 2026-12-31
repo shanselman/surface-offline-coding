@@ -465,7 +465,7 @@ function Test-ToolCall($Running) {
 
 function Set-AgentEnvironment($Running) {
     $entry = $Running.Entry
-    $output = [math]::Min([int]$entry.output, [int]($Running.Context / 2))
+    $output = [math]::Min([int]$entry.output, [int]($Running.Context / 4))
     $env:OPENCODE_CONFIG_CONTENT = @{
         model = "surface/$($entry.alias)"; small_model = "surface/$($entry.alias)"; autoupdate = $false; share = 'disabled'; enabled_providers = @('surface')
         provider = @{ surface = @{ npm = '@ai-sdk/openai-compatible'; name = 'This Surface'; options = @{ baseURL = "$($Running.Url)/v1"; apiKey = 'local' }

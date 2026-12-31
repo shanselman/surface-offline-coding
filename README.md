@@ -67,14 +67,14 @@ With a model running, choose **C** in the menu, pick an agent, and drag in your 
 
 The agent settings apply only to the program the menu starts. Your own OpenCode and Copilot settings are not changed. Both agents ask before running commands. Copilot runs in offline mode with its own settings folder, so it needs no GitHub sign-in and has none of your usual plugins or MCP servers.
 
-To connect an agent you start yourself, keep the model running and use these settings for 128K. For 256K, use 243712 prompt tokens in the first and a context of 262144 in the second. The port is 9932 for Basalt and 9931 for llama.cpp. The model names are `qwen4-basalt`, `qwen4-small-basalt`, `flash-basalt`, `qwen4-35b-a3b` and `qwen3.8-flash-next`.
+To connect an agent you start yourself, keep the model running and use these settings for 128K. For 256K, use 227328 prompt tokens in the first and a context of 262144 in the second. The port is 9932 for Basalt and 9931 for llama.cpp. The model names are `qwen4-basalt`, `qwen4-small-basalt`, `flash-basalt`, `qwen4-35b-a3b` and `qwen3.8-flash-next`.
 
 ```powershell
 # GitHub Copilot CLI, for this PowerShell window only
 $env:COPILOT_PROVIDER_BASE_URL = 'http://127.0.0.1:9932/v1'
 $env:COPILOT_MODEL = 'qwen4-basalt'
-$env:COPILOT_PROVIDER_MAX_PROMPT_TOKENS = '112640'
-$env:COPILOT_PROVIDER_MAX_OUTPUT_TOKENS = '16384'
+$env:COPILOT_PROVIDER_MAX_PROMPT_TOKENS = '96256'
+$env:COPILOT_PROVIDER_MAX_OUTPUT_TOKENS = '32768'
 $env:COPILOT_OFFLINE = 'true'
 copilot
 ```
@@ -90,7 +90,7 @@ For OpenCode, save this as `opencode.json` in your project:
     "surface": {
       "npm": "@ai-sdk/openai-compatible",
       "options": { "baseURL": "http://127.0.0.1:9932/v1", "apiKey": "local" },
-      "models": { "qwen4-basalt": { "tool_call": true, "limit": { "context": 131072, "output": 16384 } } }
+      "models": { "qwen4-basalt": { "tool_call": true, "limit": { "context": 131072, "output": 32768 } } }
     }
   }
 }
