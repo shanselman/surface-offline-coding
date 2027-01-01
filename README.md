@@ -31,7 +31,7 @@ These are measurements from one 128 GB Surface: Basalt 0.12.0 with 64 GB given t
 
 **First word** is the wait before a reply starts after a new 32K-token prompt, about the size of a few dozen source files. Later messages in the same session start much sooner. **Tokens/s** comes from short replies and varies a lot between runs. **Coding** is how many small bug fixes passed their tests, counting OpenCode and Copilot together. The tasks are too small and too few to rank the models. [Measurements](MEASUREMENTS.md) lists every run, including the misses.
 
-- **Start with Qwen4 on Basalt.** It starts replying soonest and writes fastest. Use it with OpenCode: in our [harder coding test](MEASUREMENTS.md#harder-coding-tasks) it solved 21 of 30 tasks with OpenCode and 10 of 30 with Copilot.
+- **Start with Qwen4 on Basalt.** It starts replying soonest and writes fastest. Use it with OpenCode: in our [harder coding test](MEASUREMENTS.md#harder-coding-tasks) it solved 21 of 30 tasks with OpenCode. With Copilot it solved 10 of 30, and 14 of 30 in a repeat.
 - **Use Muse Glimmer for hard problems, when Qwen4 gets something wrong, or with Copilot.** It is slower. In the same test it solved 22 of 30 with OpenCode and 21 of 30 with Copilot. These are our results on one PC, not proof that it is better. Using it is also subject to [Meta's usage policy](https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B/blob/main/USAGE_POLICY.md).
 - **Review every change.** When either model got one of those tasks wrong, the tests it could see usually still passed (44 of 46 failures).
 - Qwen4 (small) stores most of the model in about 2 to 3 bits per value. We haven't compared it with a higher-bit version on Basalt, so we don't know how much quality that costs.

@@ -76,6 +76,15 @@ In almost every failure (44 of 46) the visible tests passed at the end, so the a
 
 **With Copilot** Qwen4 did much worse than with OpenCode. This was noticed afterwards, so it is a lead and not a result. Of its 64 failed tool calls there, 41 tried to replace a whole file with Copilot's `create`, which refuses if the file exists, and 20 were edits whose old text didn't match. OpenCode's `write` can replace a file. Both agents send the same model settings and keep the model's thinking between turns.
 
+Leaving out 10 Copilot tools that a local coding session doesn't need (subagents, workflows, SQL, skills and its own documentation) did not help. It cut Copilot's instructions and tool list from about 61,000 to 26,000 characters. The two setups took turns on the same 30 tasks, one run each, on 2026-12-31 and 2027-01-01:
+
+| Qwen4 with Copilot | Solved | Time per solved task | Refused `create` calls |
+| --- | ---: | ---: | ---: |
+| Unchanged | 14 of 30 | 16.1 min | 45 |
+| 10 tools left out | 13 of 30 | 19.4 min | 50 |
+
+The bar was at least 6 more solved in no more time per solved task, so Copilot keeps all its tools. The unchanged setup solved 10 of 30 before and 14 here, which shows how much one round can vary.
+
 ### Flash Next: taken off the menu
 
 Flash Next on Basalt was dropped from the comparison after 18 tasks, one run each: it solved 5, Qwen4 with its old limit 9, and Muse Glimmer 12. Eight of its runs hit the 20-minute limit, and it solved nothing that Qwen4 missed. It is also an 82 GB download that needs 61 GB of GPU memory. This was a 3-bit pack, so it says little about Flash Next in general. The 4-bit llama.cpp version was not run on these tasks. It was removed too, because it needs 72 GB of GPU memory at 128K and was the slowest choice.
